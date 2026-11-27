@@ -1,0 +1,343 @@
+using System.Buffers.Binary;
+using Xunit;
+
+namespace DDCoop.Juego.Pruebas;
+
+/// <summary>
+/// [27-nov-2026] La SEGUNDA fila de la tabla por compilacion (sin Steam, build 26437048; Steam actualizo el juego el
+/// 4-nov-2026) y lo que tiene que cumplir CUALQUIER fila: las mismas claves que las demas, parches cuyos bytes dicen lo
+/// que su nombre promete (los de 12 bytes apuntan de `Rules` a `presentacion` con sus relativos recalculados), y los
+/// bytes de ANTES de cada parche presentes en el ejecutable de verdad de esa compilacion (el del juego instalado y el
+/// viejo apartado en la raiz P del laboratorio), leidos en SOLO LECTURA. Tambien el entorno con que se lanza el juego y
+/// la puesta al dia del ejecutable de una raiz espejo cuando Steam actualiza el juego.
+/// </summary>
+public class CompilacionNuevaPruebas
+{
+    private const string ShaNuevo = "21518d0d79b0ba1b7d1be9e48c7324019c4029d470785b23d11c5debed200e71";
+    private const string ShaViejo = "90c6d3c14c3f8984276c56e283d555ff61d7e95cc5da37bfdbab06ec86280b05";
+
+    private static string Carpeta(string nombre)
+    {
+        string c = Path.Combine(Path.GetTempPath(), "ddcoop-pruebas", "compilacion-nueva-" + Guid.NewGuid().ToString("N"), nombre);
+        Directory.CreateDirectory(c);
+        return c;
+    }
+
+    private static long Hex(string s) => long.Parse(s, System.Globalization.NumberStyles.HexNumber, System.Globalization.CultureInfo.InvariantCulture);
+
+    [Fact]
+    public void LaFilaDelSinSteam26437048TraeLoMedidoEnElLaboratorio()
+    {
+        var c = Compilaciones.Buscar(ShaNuevo);
+        Assert.NotNull(c);
+        Assert.Same(Compilaciones.SinSteam26437048, c);
+        Assert.Same(c, Compilaciones.Buscar(ShaNuevo.ToUpperInvariant()));
+        Assert.Same(Compilaciones.SinSteam25463639, Compilaciones.Buscar(ShaViejo));   // la de antes se conserva
+        Assert.Contains(Compilaciones.SinSteam25463639, Compilaciones.Todas);
+        Assert.Contains(Compilaciones.SinSteam26437048, Compilaciones.Todas);
+        Assert.Equal((26437048, "_windowsnosteam", "sin Steam, build 26437048"), (c.BuildSteam, c.Variante, c.Nombre));
+
+        // Generadores (investigacion\PORT-26437048.md del laboratorio, seccion 2.1).
+        Assert.Equal(0x2AB5D18, c.RvaRules);
+        Assert.Equal(("2AB5D18", "2A47060", "2AB5D38", "1168658+4B90"),
+            (c.Generadores["rules"], c.Generadores["presentacion"], c.Generadores["anonimo"], c.Generadores["battle"]));
+
+        // Los nueve parches, en el mismo orden que en 25463639.
+        Assert.Equal(new long[] { 0x746F64, 0x760367, 0x76E36C, 0x76E433, 0x76E500, 0x76E2F5, 0x76E3B9, 0x76E486, 0x59ED11 }, c.Parches.Select(p => p.Rva).ToArray());
+        Assert.Equal(new[] { "488D0D147A3402E81FF2B1FF", "488D0D50793402E85BF1B1FF", "488D0D83783402E88EF0B1FF" }, c.Parches.Skip(5).Take(3).Select(p => p.AntesHex).ToArray());
+        Assert.Equal(new[] { "488D0D5C8D2D02E83FEFB1FF", "488D0D988C2D02E87BEEB1FF", "488D0DCB8B2D02E8AEEDB1FF" }, c.Parches.Skip(5).Take(3).Select(p => p.DespuesHex).ToArray());
+
+        // Mapa del combate y mazmorra.
+        Assert.True(c.TieneCombate);
+        Assert.Equal((29, 30, 34), (c.BsElige, c.BsObjetivo, c.BsDespues));
+        Assert.Equal(("1168658", "4B20", "4938", "48B8", "4968", "4940"), (c.Mapa["raid"], c.Mapa["estado"], c.Mapa["indice"], c.Mapa["turnos"], c.Mapa["directo"], c.Mapa["ronda"]));
+        Assert.Equal(("E6CA08", "E8BFE8", "137C", "1320"), (c.Mapa["vt_heroe"], c.Mapa["vt_monstruo"], c.Mapa["id_heroe"], c.Mapa["guid_monstruo"]));
+        Assert.Equal(("8E0", "8F0", "1088", "2A47128", "2A45F7B"), (c.Mapa["habilidad"], c.Mapa["objetivos"], c.Mapa["mascara"], c.Mapa["app"], c.Mapa["arena"]));
+        Assert.Equal((0x294L, 0x5F14L), (c.DesplazamientoDeMazmorra("x_grupo"), c.DesplazamientoDeMazmorra("luz")));
+
+        string configuracion = c.ConfiguracionDelAgente();
+        Assert.StartsWith("rules=2AB5D18;azar_anonimo=2AB5D38;azar_battle=1168658+4B90;azar_presentacion=2A47060;mapa_app=2A47128;mapa_arena=2A45F7B;", configuracion);
+        Assert.Contains(";mapa_raid=1168658;", configuracion);
+        Assert.Contains(";mapa_id_heroe=137C;", configuracion);
+        Assert.EndsWith(";foco_fijo=1", configuracion);
+    }
+
+    [Fact]
+    public void TodasLasFilasTienenLasMismasClavesYNingunNumeroRoto()
+    {
+        var filas = Compilaciones.Todas.ToList();
+        Assert.True(filas.Count >= 2);
+        var modelo = Compilaciones.SinSteam25463639;
+        foreach (var c in filas)
+        {
+            Assert.Matches("^[0-9a-f]{64}$", c.Sha256);
+            Assert.Equal(modelo.Variante, c.Variante);
+            Assert.Equal(modelo.Generadores.Keys.Order(StringComparer.Ordinal), c.Generadores.Keys.Order(StringComparer.Ordinal));
+            Assert.Equal(modelo.Parches.Select(p => (p.Nombre, p.Antes.Length)), c.Parches.Select(p => (p.Nombre, p.Antes.Length)));
+            Assert.All(c.Parches, p => Assert.Equal(p.Antes.Length, p.Despues.Length));
+            Assert.All(c.Parches, p => Assert.NotEqual(p.AntesHex, p.DespuesHex));
+            Assert.Equal(modelo.Mapa.Keys.Order(StringComparer.Ordinal), c.Mapa.Keys.Order(StringComparer.Ordinal));
+            Assert.Equal(modelo.Mazmorra.Keys.Order(StringComparer.Ordinal), c.Mazmorra.Keys.Order(StringComparer.Ordinal));
+            Assert.True(c.TieneCombate);
+            // Cada numero se deja leer (lo que el agente parsea al arrancar: HEX o HEX+HEX).
+            foreach (var sitio in c.Generadores.Values)
+                Assert.All(sitio.Split('+'), parte => Assert.True(Hex(parte) > 0, $"{c.Nombre}: sitio de generador roto «{sitio}»"));
+            Assert.All(c.Mapa.Values.Concat(c.Mazmorra.Values), v => Assert.True(Hex(v) > 0));
+            Assert.Equal(c.Parches.Count, c.Parches.Select(p => p.Rva).Distinct().Count());
+        }
+
+        Assert.Equal(filas.Count, filas.Select(c => c.Sha256).Distinct().Count());
+        Assert.Equal(filas.Count, filas.Select(c => c.BuildSteam).Distinct().Count());
+        Assert.Equal(filas.Count, filas.Select(c => c.Nombre).Distinct().Count());
+    }
+
+    /// <summary>Lo que dicen los bytes de cada parche, en TODAS las filas: los de 3 bytes cambian `xor r8d,r8d` (r8b = 0: usar
+    /// `Rules`) por `mov r8b,1` (usar presentacion); los de 12 bytes son `lea rcx,[rip+d]; call rel32` y pasan del objeto de
+    /// `Rules` (su estado esta en +8) y su `uniform` al objeto de presentacion y el suyo. Si alguien COPIA los bytes de otra
+    /// compilacion en vez de recalcular los relativos, el destino del `lea` deja de ser el generador de la fila y esto falla.</summary>
+    [Fact]
+    public void LosParchesDicenLoQueSuNombrePrometeEnCadaFila()
+    {
+        foreach (var c in Compilaciones.Todas)
+        {
+            long rules = c.RvaRules, presentacion = Hex(c.Generadores[Compilaciones.Presentacion]);
+            var destinosAntes = new HashSet<long>();
+            var destinosDespues = new HashSet<long>();
+            foreach (var p in c.Parches)
+            {
+                if (p.Antes.Length == 3)
+                {
+                    Assert.Equal(("4533C0", "41B001"), (p.AntesHex, p.DespuesHex));
+                    continue;
+                }
+
+                Assert.Equal(12, p.Antes.Length);
+                var (leaAntes, callAntes) = LeaYCall(p.Rva, p.Antes);
+                var (leaDespues, callDespues) = LeaYCall(p.Rva, p.Despues);
+                Assert.True(rules - 8 == leaAntes, $"{c.Nombre} {p.Nombre}: el lea de ANTES apunta a {leaAntes:X}, no al objeto de Rules ({rules - 8:X})");
+                Assert.True(presentacion - 8 == leaDespues, $"{c.Nombre} {p.Nombre}: el lea de DESPUES apunta a {leaDespues:X}, no al de presentacion ({presentacion - 8:X})");
+                destinosAntes.Add(callAntes);
+                destinosDespues.Add(callDespues);
+            }
+
+            // Los tres umbrales llaman a la MISMA funcion antes y a la misma despues, y no es la misma.
+            Assert.Single(destinosAntes);
+            Assert.Single(destinosDespues);
+            Assert.NotEqual(destinosAntes.Single(), destinosDespues.Single());
+        }
+
+        // Los de la fila nueva, con los numeros del desensamblado (PORT-26437048.md 2.1): uniform 28D520 -> 28D240.
+        var nueva = Compilaciones.SinSteam26437048.Parches.First(p => p.Nombre == "antorcha-50-probabilidad");
+        Assert.Equal((0x2AB5D10L, 0x28D520L), LeaYCall(nueva.Rva, nueva.Antes));
+        Assert.Equal((0x2A47058L, 0x28D240L), LeaYCall(nueva.Rva, nueva.Despues));
+    }
+
+    private static (long Lea, long Call) LeaYCall(long rva, byte[] b)
+    {
+        Assert.Equal(new byte[] { 0x48, 0x8D, 0x0D }, b[..3]);     // lea rcx,[rip+d32]
+        Assert.Equal(0xE8, b[7]);                                   // call rel32
+        long lea = rva + 7 + BinaryPrimitives.ReadInt32LittleEndian(b.AsSpan(3, 4));
+        long call = rva + 12 + BinaryPrimitives.ReadInt32LittleEndian(b.AsSpan(8, 4));
+        return (lea, call);
+    }
+
+    /// <summary>RVA -> desplazamiento en el fichero, leyendo la tabla de secciones del PE (implementacion propia de la prueba,
+    /// independiente de la del cooperativo).</summary>
+    private static long Desplazamiento(byte[] d, long rva)
+    {
+        int pe = BinaryPrimitives.ReadInt32LittleEndian(d.AsSpan(0x3C));
+        Assert.Equal(0x00004550u, BinaryPrimitives.ReadUInt32LittleEndian(d.AsSpan(pe)));
+        int secciones = BinaryPrimitives.ReadUInt16LittleEndian(d.AsSpan(pe + 6));
+        int opcional = BinaryPrimitives.ReadUInt16LittleEndian(d.AsSpan(pe + 20));
+        for (int i = 0; i < secciones; i++)
+        {
+            int s = pe + 24 + opcional + 40 * i;
+            uint virtualTam = BinaryPrimitives.ReadUInt32LittleEndian(d.AsSpan(s + 8));
+            uint virtualRva = BinaryPrimitives.ReadUInt32LittleEndian(d.AsSpan(s + 12));
+            uint crudoTam = BinaryPrimitives.ReadUInt32LittleEndian(d.AsSpan(s + 16));
+            uint crudo = BinaryPrimitives.ReadUInt32LittleEndian(d.AsSpan(s + 20));
+            if (rva >= virtualRva && rva < virtualRva + Math.Min(virtualTam, crudoTam)) return rva - virtualRva + crudo;
+        }
+
+        throw new Xunit.Sdk.XunitException($"la RVA {rva:X} no esta en ninguna seccion con datos en el fichero");
+    }
+
+    /// <summary>Los bytes de ANTES de cada parche estan en el ejecutable de esa compilacion (leido de disco, solo lectura):
+    /// el `lanzador` solo aplica un parche si en memoria esta lo esperado, y esto comprueba que lo esperado es lo que trae el
+    /// fichero de verdad. Cada fila se contrasta con el ejecutable que haya de ella: el del juego instalado (hoy 26437048) y
+    /// el viejo que el port dejo apartado en la raiz P del laboratorio (`Darkest.exe.25463639`).</summary>
+    [Fact]
+    public void LosBytesDeAntesDeCadaParcheEstanEnElEjecutableDeSuCompilacion()
+    {
+        var candidatos = new[]
+        {
+            Path.Combine(Rutas.JuegoReal, Instalacion.SubEjecutable),
+            Rutas.ExeDe("P"),
+            Rutas.ExeDe("P") + ".25463639",
+        };
+        var contrastadas = new HashSet<string>();
+        foreach (string exe in candidatos.Where(File.Exists))
+        {
+            string sha = Instalacion.Sha256(exe);
+            var c = Compilaciones.Buscar(sha);
+            Assert.True(c != null, $"«{exe}» (SHA-256 {sha}) no esta en la tabla de compilaciones: hay que portar el cooperativo a esa compilacion");
+            byte[] d;
+            using (var f = new FileStream(exe, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete)) // solo lectura
+            {
+                d = new byte[f.Length];
+                f.ReadExactly(d);
+            }
+
+            foreach (var p in c!.Parches)
+            {
+                long o = Desplazamiento(d, p.Rva);
+                Assert.True(d.AsSpan((int)o, p.Antes.Length).SequenceEqual(p.Antes),
+                    $"{c.Nombre} {p.Nombre}: en {p.Rva:X} el fichero tiene {Convert.ToHexString(d, (int)o, p.Antes.Length)} y la tabla espera {p.AntesHex}");
+            }
+
+            contrastadas.Add(c.Sha256);
+        }
+
+        // Si esta el juego instalado, su compilacion queda contrastada; en este PC, ademas, las dos.
+        if (File.Exists(candidatos[0])) Assert.Contains(Instalacion.Sha256(candidatos[0]), contrastadas);
+        if (File.Exists(candidatos[0]) && File.Exists(candidatos[2])) Assert.Equal(2, contrastadas.Count);
+    }
+
+    [Fact]
+    public void UnEjecutableQueNoEstaEnLaTablaNombraLasDosCompilaciones()
+    {
+        string raiz = Carpeta("raiz");
+        string exe = Path.Combine(raiz, Instalacion.SubEjecutable);
+        Directory.CreateDirectory(Path.GetDirectoryName(exe)!);
+        File.WriteAllBytes(exe, [0x4D, 0x5A, 9, 9]);
+        var ex = Assert.Throws<CompilacionDesconocida>(() => Compilaciones.DeEjecutable(exe));
+        Assert.Contains(ShaViejo, ex.Message);
+        Assert.Contains(ShaNuevo, ex.Message);
+        Assert.Contains("sin Steam, build 26437048", ex.Message);
+    }
+
+    // ---- entorno con que se lanza el juego -------------------------------------------------------------------------
+
+    [Fact]
+    public void ElJuegoSeLanzaConElAtajoDeLaGraficaDeNvidia()
+    {
+        var o = new OpcionesDeLanzamiento { Raiz = @"C:\coop\raiz", Usuario = @"C:\coop\usuario", Plantillas = @"C:\coop\plantillas", AgenteDll = @"C:\coop\a.dll" };
+        Assert.Equal("0x800000001", o.Entorno["SHIM_MCCOMPAT"]);
+        Assert.Same(OpcionesDeLanzamiento.EntornoGrafico, o.Entorno);
+        Assert.Equal("0x800000001", (o with { Semilla = 7 }).Entorno["SHIM_MCCOMPAT"]);
+        Assert.Single(OpcionesDeLanzamiento.EntornoGrafico);                 // nada mas: el resto del entorno se hereda
+    }
+
+    [Fact]
+    public void ElEntornoExtraLlegaAlProcesoJuntoConSuUserprofile()
+    {
+        string raiz = Carpeta("cwd"), usuario = Carpeta("usuario");
+        string guion = Path.Combine(raiz, "entorno.cmd");
+        File.WriteAllText(guion,
+            "@echo off\r\n" +
+            "> \"%~dp0salida.tmp\" echo [%SHIM_MCCOMPAT%]\r\n" +
+            ">> \"%~dp0salida.tmp\" echo %USERPROFILE%\r\n" +
+            "move /y \"%~dp0salida.tmp\" \"%~dp0salida.txt\" >nul\r\n");
+        string cmd = Environment.GetEnvironmentVariable("ComSpec") ?? @"C:\Windows\System32\cmd.exe";
+        using var p = ProcesoJuego.Lanzar(cmd, raiz, ["/c", guion], userProfile: usuario, entornoExtra: OpcionesDeLanzamiento.EntornoGrafico);
+        string salida = Path.Combine(raiz, "salida.txt");
+        var reloj = System.Diagnostics.Stopwatch.StartNew();
+        while (!File.Exists(salida) && reloj.ElapsedMilliseconds < 8000) Thread.Sleep(50);
+        Assert.True(File.Exists(salida), "el proceso de pega no escribio su salida");
+        string[] lineas = File.ReadAllLines(salida);
+        Assert.Equal("[0x800000001]", lineas[0].Trim());
+        Assert.Equal(usuario, lineas[1].Trim());
+        Assert.True(p.CierreNormal(8000));
+        // La variable viene de entornoExtra, no heredada: el proceso de las pruebas no la lleva.
+        Assert.NotEqual("0x800000001", Environment.GetEnvironmentVariable("SHIM_MCCOMPAT"));
+    }
+
+    // ---- raiz espejo con el ejecutable de antes de una actualizacion -----------------------------------------------
+
+    private static (string Raiz, string Juego) RaizYJuego(byte[] enRaiz, byte[] enJuego)
+    {
+        string b = Carpeta("raiz-y-juego");
+        string raiz = Path.Combine(b, "raiz"), juego = Path.Combine(b, "juego");
+        foreach (var (carpeta, bytes) in new[] { (raiz, enRaiz), (juego, enJuego) })
+        {
+            Directory.CreateDirectory(Path.Combine(carpeta, "_windowsnosteam", "win64"));
+            File.WriteAllBytes(Path.Combine(carpeta, Instalacion.SubEjecutable), bytes);
+            File.WriteAllText(Path.Combine(carpeta, "svn_revision.txt"), carpeta == raiz ? "vieja" : "nueva");
+        }
+
+        return (raiz, juego);
+    }
+
+    [Fact]
+    public void UnaRaizConElEjecutableDeAntesSeVeYSePoneAlDiaSinBorrarNada()
+    {
+        var (raiz, juego) = RaizYJuego([1, 2, 3], [1, 2, 4]);
+        string exeRaiz = Path.Combine(raiz, Instalacion.SubEjecutable), exeJuego = Path.Combine(juego, Instalacion.SubEjecutable);
+        string shaViejo = Instalacion.Sha256(exeRaiz), shaJuego = Instalacion.Sha256(exeJuego);
+        var fechaJuego = File.GetLastWriteTimeUtc(exeJuego);
+        Assert.True(Instalacion.EjecutableViejo(raiz, juego));
+
+        string apartado = Instalacion.RenovarEjecutable(raiz, juego);
+
+        Assert.Equal("Darkest.exe." + shaViejo[..12], apartado);                      // compilacion desconocida: por su huella
+        Assert.Equal(shaJuego, Instalacion.Sha256(exeRaiz));                          // el nuevo, en su sitio
+        Assert.Equal(new byte[] { 1, 2, 3 }, File.ReadAllBytes(Path.Combine(Path.GetDirectoryName(exeRaiz)!, apartado))); // el viejo, apartado
+        Assert.Equal(new byte[] { 1, 2, 4 }, File.ReadAllBytes(exeJuego));            // el juego, intacto
+        Assert.Equal(fechaJuego, File.GetLastWriteTimeUtc(exeJuego));
+        Assert.Equal("vieja", File.ReadAllText(Path.Combine(raiz, "svn_revision.txt"))); // lo demas de la raiz no se toca
+        Assert.False(Instalacion.EjecutableViejo(raiz, juego));
+        Assert.Equal(new[] { "Darkest.exe", apartado }.Order(StringComparer.Ordinal),
+            Directory.GetFiles(Path.GetDirectoryName(exeRaiz)!).Select(Path.GetFileName).Order(StringComparer.Ordinal)); // ni temporales sueltos
+
+        // Otra actualizacion con un ejecutable cuyo nombre de apartado ya existe: no se pisa, lleva la fecha detras.
+        File.WriteAllBytes(Path.Combine(Path.GetDirectoryName(exeRaiz)!, "Darkest.exe." + shaJuego[..12]), [7]);
+        File.WriteAllBytes(exeJuego, [1, 2, 5]);
+        string otro = Instalacion.RenovarEjecutable(raiz, juego);
+        Assert.StartsWith("Darkest.exe." + shaJuego[..12] + "-", otro);
+        Assert.Equal(new byte[] { 7 }, File.ReadAllBytes(Path.Combine(Path.GetDirectoryName(exeRaiz)!, "Darkest.exe." + shaJuego[..12])));
+        Assert.Equal(new byte[] { 1, 2, 5 }, File.ReadAllBytes(exeRaiz));
+    }
+
+    [Fact]
+    public void ConElMismoEjecutableOSinUnoDeLosDosNoHayNadaQueRenovar()
+    {
+        var (raiz, juego) = RaizYJuego([1, 2, 3], [1, 2, 3]);
+        Assert.False(Instalacion.EjecutableViejo(raiz, juego));
+        Assert.False(Instalacion.EjecutableViejo(raiz, Path.Combine(juego, "no-existe")));
+        Assert.False(Instalacion.EjecutableViejo(Path.Combine(raiz, "no-existe"), juego));
+        Assert.Throws<FalloNativo>(() => Instalacion.RenovarEjecutable(raiz, Path.Combine(juego, "no-existe")));
+        Assert.Throws<FalloNativo>(() => Instalacion.RenovarEjecutable(Path.Combine(raiz, "no-existe"), juego));
+    }
+
+    [Fact]
+    public void ConElEjecutableDeLaRaizAbiertoNoSeCambiaNada()
+    {
+        var (raiz, juego) = RaizYJuego([1, 2, 3], [4, 5, 6]);
+        string exeRaiz = Path.Combine(raiz, Instalacion.SubEjecutable);
+        using (new FileStream(exeRaiz, FileMode.Open, FileAccess.Read, FileShare.Read))   // como el juego en marcha: no se deja mover
+            Assert.ThrowsAny<IOException>(() => Instalacion.RenovarEjecutable(raiz, juego));
+        Assert.Equal(new byte[] { 1, 2, 3 }, File.ReadAllBytes(exeRaiz));
+        Assert.Equal(new[] { "Darkest.exe" }, Directory.GetFiles(Path.GetDirectoryName(exeRaiz)!).Select(Path.GetFileName)); // ni apartado ni temporal
+    }
+
+    /// <summary>Con los dos ejecutables de verdad (copias en una carpeta temporal; el juego y el laboratorio solo se leen): el
+    /// viejo se aparta con el numero de su compilacion, como hizo el laboratorio con sus raices (`Darkest.exe.25463639`).</summary>
+    [Fact]
+    public void ConLosEjecutablesDeVerdadElViejoSeApartaConSuBuild()
+    {
+        string viejo = Rutas.ExeDe("P") + ".25463639", nuevo = Path.Combine(Rutas.JuegoReal, Instalacion.SubEjecutable);
+        if (!File.Exists(viejo) || !File.Exists(nuevo)) return;                     // sin laboratorio no hay nada que medir
+        if (Instalacion.Sha256(viejo) != ShaViejo || Compilaciones.Buscar(Instalacion.Sha256(nuevo)) is null) return;
+        string b = Carpeta("de-verdad");
+        string raiz = Path.Combine(b, "raiz");
+        Directory.CreateDirectory(Path.Combine(raiz, "_windowsnosteam", "win64"));
+        File.Copy(viejo, Path.Combine(raiz, Instalacion.SubEjecutable));
+        try
+        {
+            Assert.True(Instalacion.EjecutableViejo(raiz, Rutas.JuegoReal));
+            Assert.Equal("Darkest.exe.25463639", Instalacion.RenovarEjecutable(raiz, Rutas.JuegoReal));
+            Assert.Same(Compilaciones.Buscar(Instalacion.Sha256(nuevo)), Compilaciones.DeEjecutable(Path.Combine(raiz, Instalacion.SubEjecutable)));
+        }
+        finally { try { Directory.Delete(b, true); } catch { /* limpieza de la copia temporal */ } }
+    }
+}

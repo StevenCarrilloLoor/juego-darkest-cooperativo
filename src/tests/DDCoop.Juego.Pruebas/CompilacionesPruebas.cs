@@ -67,7 +67,12 @@ public class CompilacionesPruebas
     {
         string exe = Rutas.ExeDe("P");
         if (!File.Exists(exe)) return;                             // sin laboratorio no hay nada que medir
-        Assert.Same(Compilaciones.SinSteam25463639, Compilaciones.DeEjecutable(exe));
+        // [27-nov-2026] Antes: Assert.Same(SinSteam25463639, ...). El laboratorio renovo P (y A, B, Q, F) con el ejecutable de
+        // la 26437048 al actualizar Steam el juego. Lo que importa: que el cooperativo lo conozca y que sea el MISMO que el del
+        // juego instalado (una raiz con el ejecutable de antes y los datos nuevos enlazados no es ninguna compilacion).
+        var c = Compilaciones.DeEjecutable(exe);
+        string delJuego = Path.Combine(Rutas.JuegoReal, Instalacion.SubEjecutable);
+        if (File.Exists(delJuego)) Assert.Equal(Instalacion.Sha256(delJuego), c.Sha256);
     }
 
     [Fact]

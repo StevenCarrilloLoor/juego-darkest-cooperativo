@@ -77,7 +77,11 @@ public sealed class CompilacionDesconocida(string mensaje) : Exception(mensaje);
 /// sellar el azar o parchear con las direcciones de otra compilacion escribiria en memoria al azar.
 /// PARA ANADIR UNA COMPILACION (tras una actualizacion del juego): volver a situar cada generador y cada parche
 /// con el laboratorio (`..\..\..\Darkest Laboratorio\herramientas\re\`, `guiones\azar_en_memoria.py`,
-/// `guiones\plataforma_azar.py`, `guiones\azar_ladridos.py`) y anadir su fila; nunca copiar las de otra.
+/// `guiones\plataforma_azar.py`, `guiones\azar_ladridos.py`) y anadir su fila; nunca copiar las de otra. Los parches de
+/// 12 bytes llevan desplazamientos RELATIVOS (`lea rcx,[rip+d]`, `call rel32`): se recalculan para su RVA, no se copian.
+/// Como se hizo la segunda (26437048): `..\..\..\Darkest Laboratorio\investigacion\PORT-26437048.md` y
+/// `docs\PORT-26437048.md`. Las pruebas `CompilacionNuevaPruebas` exigen que cada fila tenga las mismas claves que las
+/// demas y que sus parches casen con lo que dicen (y con el ejecutable instalado, si esta).
 /// </summary>
 public static class Compilaciones
 {
@@ -157,9 +161,84 @@ public static class Compilaciones
         },
     };
 
+    /// <summary>Ejecutable SIN Steam (`_windowsnosteam\win64\Darkest.exe`, 19.267.072 bytes, fecha 4-nov-2026 13:04) del build
+    /// de Steam 26437048 (Steam actualizo el juego el 4-nov-2026). Cada numero sale de una firma con EXACTAMENTE una
+    /// coincidencia en el fichero (caja de ingenieria inversa del laboratorio) y se MIDIO en el juego real el 27-nov-2026
+    /// (autopruebas de combate, mazmorra, pueblo, gemelas largas, memoria y `guiones\azar_parches.py --verificar`): tabla
+    /// vieja -> nueva, como salio cada numero y su medida en `..\..\..\Darkest Laboratorio\investigacion\PORT-26437048.md`
+    /// seccion 2.1. Lo que cambia respecto de 25463639: todas las RVA; dentro de Actor, los campos desde +0x1018 se
+    /// desplazan +0x70 (`id_heroe`, `guid_monstruo`, `mascara`); los de Raid y Battle, los estados bs_* y los de la mazmorra, igual.
+    /// Los tres parches de 12 bytes llevan sus relativos RECALCULADOS para esta compilacion (antes: `lea rcx,[g_Rules]`
+    /// 2AB5D10 y `call prng_minstd_wrapped::uniform` 28D520; despues: `lea rcx,[g_Presentacion]` 2A47058 y
+    /// `call prng_minstd::uniform` 28D240).</summary>
+    public static readonly Compilacion SinSteam26437048 = new(
+        Sha256: "21518d0d79b0ba1b7d1be9e48c7324019c4029d470785b23d11c5debed200e71",
+        Nombre: "sin Steam, build 26437048",
+        BuildSteam: 26437048,
+        Variante: "_windowsnosteam",
+        Generadores: new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            [Rules] = "2AB5D18",            // firma azar#g_Rules.estado (objeto g_Rules en 2AB5D10) [MEDIDO 27-nov: combate.py sella y casa con el registro]
+            [Presentacion] = "2A47060",     // firma azar#g_Presentacion.estado (objeto en 2A47058)
+            [Anonimo] = "2AB5D38",          // firma azar#g_Anon.estado
+            [Battle] = "1168658+4B90",      // g_pRaid (objetos#g_pRaid) + Raid.battle 0x4898 + Battle.prng 0x2F0 + 8, como antes
+        },
+        Parches:
+        [
+            // Los mismos nueve sitios «usar presentacion» que en 25463639, situados por su firma (azar#parche.*, una
+            // coincidencia cada una) y con los bytes de ANTES leidos en el fichero de esta compilacion. Verificados en vivo
+            // uno a uno el 27-nov-2026 (`guiones\azar_parches.py --verificar` 14/14 + 3/3; gemelas largas con los nueve).
+            new ParcheDeCodigo("ladrido-al-andar", 0x746F64, "4533C0", "41B001",
+                "el ladrido de echar a andar deja de gastar Rules (X-1, B-1)"),
+            new ParcheDeCodigo("ladrido-al-retroceder", 0x760367, "4533C0", "41B001", "el ladrido de retroceder deja de gastar Rules (B-1)"),
+            new ParcheDeCodigo("antorcha-50-heroe", 0x76E36C, "4533C0", "41B001", "ladrido de antorcha (umbral 50): el heroe se elige con presentacion"),
+            new ParcheDeCodigo("antorcha-25-heroe", 0x76E433, "4533C0", "41B001", "ladrido de antorcha (umbral 25): el heroe se elige con presentacion"),
+            new ParcheDeCodigo("antorcha-0-heroe", 0x76E500, "4533C0", "41B001", "ladrido de antorcha (umbral 0): el heroe se elige con presentacion"),
+            new ParcheDeCodigo("antorcha-50-probabilidad", 0x76E2F5, "488D0D147A3402E81FF2B1FF", "488D0D5C8D2D02E83FEFB1FF",
+                "ladrido de antorcha (umbral 50): la probabilidad se tira con presentacion"),
+            new ParcheDeCodigo("antorcha-25-probabilidad", 0x76E3B9, "488D0D50793402E85BF1B1FF", "488D0D988C2D02E87BEEB1FF",
+                "ladrido de antorcha (umbral 25): la probabilidad se tira con presentacion"),
+            new ParcheDeCodigo("antorcha-0-probabilidad", 0x76E486, "488D0D83783402E88EF0B1FF", "488D0DCB8B2D02E8AEEDB1FF",
+                "ladrido de antorcha (umbral 0): la probabilidad se tira con presentacion"),
+            new ParcheDeCodigo("ladrido-ataque-de-monstruo", 0x59ED11, "4533C0", "41B001",
+                "cada ataque de monstruo deja de gastar un `int range: 4` de Rules (en TODAS las maquinas o en ninguna)"),
+        ])
+    {
+        // Las mismas claves que 25463639, cada una MEDIDA en el juego real el 27-nov-2026 (PORT-26437048.md seccion 3:
+        // vivo.py partes pueblo y combate, combate.py, mazmorra.py). `directo` no tiene firma propia: Raid.battle + 0xD0,
+        // como antes, y se midio igual a iniciativa[turno].actor en 176 sucesos sin ninguna diferencia.
+        Mapa = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["raid"] = "1168658",           // objetos#g_pRaid
+            ["estado"] = "4B20",            // objetos#Raid.battle_estado (Raid.battle 0x4898 + Battle+0x288)
+            ["indice"] = "4938",            // Raid.battle + objetos#Battle.turno_actual 0xA0
+            ["turnos"] = "48B8",            // Raid.battle + objetos#Battle.iniciativa_ini 0x20
+            ["directo"] = "4968",           // Raid.battle + 0xD0 (sin firma; medido)
+            ["ronda"] = "4940",             // Raid.battle + objetos#Battle.ronda 0xA8
+            ["vt_heroe"] = "E6CA08",        // RTTI objetos#Hero::vftable
+            ["vt_monstruo"] = "E8BFE8",     // RTTI objetos#Monster::vftable
+            ["id_heroe"] = "137C",          // Hero::vf5_guid (48F370: mov eax,[rcx+0x137c]; ret) = objetos#Hero.roster_guid
+            ["guid_monstruo"] = "1320",     // Monster::vf5_guid (5E8790: mov eax,[rcx+0x1320]; ret)
+            ["habilidad"] = "8E0",          // objetos#Actor.habilidad_elegida
+            ["objetivos"] = "8F0",          // objetos#Actor.objetivos
+            ["mascara"] = "1088",           // objetos#Actor.rango_mascara
+            ["app"] = "2A47128",            // objetos#g_Darkest.estado_actual (g_Darkest+0x16F8; antes +0x1678)
+            ["arena"] = "2A45F7B",          // objetos#g_Darkest.modo_arena (g_Darkest+0x54B); solo se ha visto el 0
+            ["bs_elige"] = "1D",            // caja#Battle_nombres_de_estado: los mismos 50 nombres en el mismo orden
+            ["bs_objetivo"] = "1E",
+            ["bs_despues"] = "22",
+        },
+        Mazmorra = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["x_grupo"] = "294",            // objetos#Raid.x_grupo [MEDIDO: == ultimo «Moved onto areatile»]
+            ["luz"] = "5F14",               // objetos#Raid.antorcha [MEDIDO: azar_parches escribe la luz y dispara los ladridos]
+        },
+    };
+
     private static readonly Dictionary<string, Compilacion> PorSha = new(StringComparer.OrdinalIgnoreCase)
     {
         [SinSteam25463639.Sha256] = SinSteam25463639,
+        [SinSteam26437048.Sha256] = SinSteam26437048,
     };
 
     public static IReadOnlyCollection<Compilacion> Todas => PorSha.Values;

@@ -109,6 +109,15 @@ public class InstalacionPruebas
         Assert.True(File.Exists(inst.Ejecutable));
         Assert.Equal(64, inst.ShaEjecutable.Length);
         Assert.Matches("^[0-9a-f]{64}$", inst.ShaEjecutable);
-        Assert.Equal(25463639, inst.Build);               // build de Steam del AGENTS.md del laboratorio
+        // [27-nov-2026] Antes: Assert.Equal(25463639, inst.Build). Steam actualiza el juego cuando quiere (el 4-nov-2026 a la
+        // 26437048): lo que tiene que cumplirse es que el cooperativo CONOZCA el ejecutable instalado (si no, el lanzador se
+        // niega) y que el build que dice Steam sea el de la fila de ese ejecutable (ni un ejecutable de otra compilacion
+        // con el manifiesto de esta, ni al reves).
+        var c = Compilaciones.Buscar(inst.ShaEjecutable);
+        Assert.True(c != null, $"el ejecutable sin Steam del juego real (SHA-256 {inst.ShaEjecutable}, build de Steam {inst.Build?.ToString() ?? "?"}) " +
+            "no esta en Compilaciones: Steam ha actualizado el juego y hay que portar el cooperativo (docs\\PORT-26437048.md)");
+        Assert.NotNull(inst.Build);                       // el juego real es de Steam: su appmanifest dice el build
+        Assert.Equal(c!.BuildSteam, inst.Build);
+        Assert.Equal("_windowsnosteam", c.Variante);
     }
 }

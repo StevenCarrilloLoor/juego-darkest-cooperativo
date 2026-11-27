@@ -1,5 +1,18 @@
 # DDCoop.Juego
 
+## [27-nov-2026] Port a la compilacion de Steam 26437048 — diario en `docs\PORT-26437048.md`
+
+- `Compilaciones.SinSteam26437048`: segunda fila de la tabla (SHA-256 `21518d0d...`), con los numeros que el laboratorio
+  saco por firma y midio en el juego real (`..\..\..\Darkest Laboratorio\investigacion\PORT-26437048.md` 2.1). La de
+  25463639 se queda. Lo que cambia: todas las RVA; dentro de Actor, `id_heroe`, `guid_monstruo` y `mascara` (+0x70); los
+  tres parches de 12 bytes con sus relativos recalculados. Pruebas: `CompilacionNuevaPruebas` (mismas claves en cada fila,
+  parches que dicen lo que prometen, bytes de antes contra el ejecutable instalado y el viejo, leidos en solo lectura).
+- `OpcionesDeLanzamiento.Entorno` / `EntornoGrafico`: `SHIM_MCCOMPAT=0x800000001` SOLO en el entorno del proceso del
+  juego (trampa 42 del laboratorio: sin ella, en un portatil con la pantalla en la Intel, no pasa del fondo del menu).
+- `Instalacion.EjecutableViejo` / `RenovarEjecutable`: la raiz espejo copia el ejecutable una vez y enlaza los datos; si
+  Steam actualiza el juego, se pone al dia el ejecutable y el viejo se APARTA como `Darkest.exe.<build>` (nunca se borra).
+  Lo usa `PreparacionDelJuego` (App e Instalar.bat). `svn_revision.txt` NO se renueva (decision abierta: docs\PORT-26437048.md).
+
 ## [H4c] Las ordenes de mazmorra que faltaban (2026-10-16) — seccion «H4c» al final
 
 - Acampada (lena, racion, una habilidad por heroe decidida por su dueno, descanso, emboscada), objeto fuera de combate,
@@ -111,14 +124,16 @@ juego.CierreNormal();                                           // WM_CLOSE; nun
   anonimo 1) y 182 sucesos de juego, los mismos que `comparar_trazas.py`; mas seguimiento incremental con lineas
   a medias.
 - **Instalacion**: raiz espejo sobre un juego SINTETICO en una carpeta temporal; siembra de usuario; y
-  localizacion + hash del juego REAL (solo lectura, build 25463639).
+  localizacion + hash del juego REAL (solo lectura; hasta el 27-nov-2026 exigia la build 25463639, ahora que su
+  ejecutable este en la tabla y que el build del appmanifest sea el de su fila).
 - **ProcesoJuego** y **Captura**: contra procesos de PEGA que abre y cierra la prueba (una ventana WinForms
   alojada por powershell; en Windows 11 notepad cede el proceso al de la Tienda y no sirve).
 - **Inyector + agente**: contra `ping -n 120 127.0.0.1`, los mismos casos que `python dentro.py --autoprueba`.
 - **Recetas y agente**: `RecetasSdl` (tipos, coordenadas y esperas) y `ClienteAgente`/`CanalPorAgente` contra una
   tuberia de pega (`AgenteFalso`) que habla el protocolo de `Canal.cs`.
-- **Compilaciones (E2)**: la fila del sin Steam 25463639 con sus numeros; la configuracion del agente; el ejecutable
-  de `raices\P` del laboratorio esta en la tabla; con otro ejecutable `DeEjecutable` y `LanzadorCooperativo.Lanzar`
+- **Compilaciones (E2)**: la fila del sin Steam 25463639 con sus numeros (y, desde el 27-nov-2026, la de 26437048:
+  `CompilacionNuevaPruebas`); la configuracion del agente; el ejecutable de `raices\P` del laboratorio esta en la tabla
+  y es el del juego instalado; con otro ejecutable `DeEjecutable` y `LanzadorCooperativo.Lanzar`
   se niegan sin abrir nada. Y el agente arrancado con esa configuracion en el proceso de pega dice `fijo=1`.
 - **Seguimiento (E2)**: la secuencia de pantallas del registro real de la gemela A, lineas reales de la prueba E
   (salir de la incursion, volver a entrar a mitad de un combate) y la tabla de puntos de reposo.
