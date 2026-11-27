@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Agente GESTIONADO: se carga DENTRO del proceso del juego con hostfxr (sin DLL nativa propia).
+       EnableDynamicLoading genera el .runtimeconfig.json que hostfxr necesita para una biblioteca. -->
+  <PropertyGroup>
+    <TargetFramework>net9.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <EnableDynamicLoading>true</EnableDynamicLoading>
+    <RollForward>LatestMinor</RollForward>
+    <RootNamespace>DDCoop.Agente</RootNamespace>
+    <AssemblyName>DDCoop.Agente</AssemblyName>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+  </PropertyGroup>
+
+</Project>

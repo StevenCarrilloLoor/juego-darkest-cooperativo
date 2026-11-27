@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- «BETO» de e2e_paquete: la App DEL PAQUETE sin ventana. Este programa NO lleva la logica de la App: se compila contra
+       src\DDCoop.App.Logica pero sin copiarla (Private=false, sin .deps.json), y al arrancar carga DDCoop.App.Logica.dll y
+       todo lo demas de la carpeta app\ del paquete DESCOMPRIMIDO (AssemblyLoadContext.Resolving). Asi la App de Beto es la
+       del paquete: su logica, su demonio, su agente y sus plantillas, con la configuracion que dejo su Instalar.bat.
+       Se maneja por su entrada y su salida (lineas «<id> <orden>» / «R <id> ...», «L <linea EVT>», «I <indicador>»...).
+       No es codigo del producto: vive aqui, fuera de src\DDCoop.sln. Sin paquetes NuGet. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net9.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <RootNamespace>DDCoop.E2ePaquete.Beto</RootNamespace>
+    <AssemblyName>e2e_paquete_beto</AssemblyName>
+    <PlatformTarget>x64</PlatformTarget>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <NuGetAudit>false</NuGetAudit>
+    <UseSharedCompilation>false</UseSharedCompilation>
+    <!-- Sin .deps.json: el anfitrion de .NET no exige las dll de la logica junto a este .exe (las pone el paquete). -->
+    <GenerateDependencyFile>false</GenerateDependencyFile>
+    <DisableTransitiveProjectReferences>true</DisableTransitiveProjectReferences>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\src\DDCoop.App.Logica\DDCoop.App.Logica.csproj" Private="false" />
+  </ItemGroup>
+
+</Project>

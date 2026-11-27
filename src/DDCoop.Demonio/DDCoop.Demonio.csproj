@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- El ejecutable del demonio: junta Red + Sesion + Reservas + Blobs + Paridad sobre un bucle de actor.
+       Es el UNICO proyecto que referencia a todos los demas. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>DDCoop.Demonio</RootNamespace>
+    <AssemblyName>DDCoop.Demonio</AssemblyName>
+    <!-- GC de estacion de trabajo y sin compilacion por niveles agresiva: es un proceso pequeno que convive con el juego. -->
+    <ServerGarbageCollector>false</ServerGarbageCollector>
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\DDCoop.Nucleo\DDCoop.Nucleo.csproj" />
+    <ProjectReference Include="..\DDCoop.Red\DDCoop.Red.csproj" />
+    <ProjectReference Include="..\DDCoop.Sesion\DDCoop.Sesion.csproj" />
+    <ProjectReference Include="..\DDCoop.Reservas\DDCoop.Reservas.csproj" />
+    <ProjectReference Include="..\DDCoop.Blobs\DDCoop.Blobs.csproj" />
+    <ProjectReference Include="..\DDCoop.Paridad\DDCoop.Paridad.csproj" />
+    <!-- [E2] El control del juego real (lanzador, agente, operaciones): lo usa JuegoReal, la implementacion de IJuego. -->
+    <ProjectReference Include="..\DDCoop.Juego\DDCoop.Juego.csproj" />
+  </ItemGroup>
+
+  <!-- [D1] El binario del Gestor de Mods (codec DSON, escaner) que usan Blobs y Paridad. Tiene que estar referenciado
+       TAMBIEN aqui: una referencia a un .dll suelto no pasa sola al .deps.json del ejecutable, y sin estar ahi el
+       anfitrion de .NET no lo carga aunque el fichero este al lado ("Could not load file or assembly
+       DDModManager.Core": medido con la prueba de dos procesos). Ver ..\lib\LEEME.txt. -->
+  <ItemGroup>
+    <Reference Include="DDModManager.Core">
+      <HintPath>$(MSBuildThisFileDirectory)..\lib\DDModManager.Core.dll</HintPath>
+      <Private>true</Private>
+    </Reference>
+  </ItemGroup>
+
+</Project>

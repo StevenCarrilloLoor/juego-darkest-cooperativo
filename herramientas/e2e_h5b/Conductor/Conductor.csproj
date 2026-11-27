@@ -1,0 +1,38 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- CONDUCTOR de la prueba de aceptacion e2e_h5b (paquete H5b): DOS Apps del cooperativo SIN VENTANA (la logica de
+       la App: DDCoop.App.Logica.AppCooperativa), cada una con SU demonio, y los juegos REALES P y Q del laboratorio
+       los abre LA APP (su demonio con las opciones -juego-*), no este guion. El guion hace de las dos personas: la
+       lider decide por la App (DarOrdenDeLider) y cada duenio juega sus turnos de combate EN SU JUEGO por el camino del
+       jugador (eventos de SDL, como e2e_h3/e2e_h4). No es codigo del producto: vive aqui, fuera de src\DDCoop.sln.
+       Sin paquetes NuGet. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net9.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <RootNamespace>DDCoop.E2eH5b</RootNamespace>
+    <AssemblyName>e2e_h5b_conductor</AssemblyName>
+    <PlatformTarget>x64</PlatformTarget>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <NuGetAudit>false</NuGetAudit>
+    <UseSharedCompilation>false</UseSharedCompilation>
+    <ServerGarbageCollector>false</ServerGarbageCollector>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\src\DDCoop.App.Logica\DDCoop.App.Logica.csproj" />
+    <ProjectReference Include="..\..\..\src\DDCoop.Juego\DDCoop.Juego.csproj" />
+  </ItemGroup>
+
+  <!-- Trampa 1 de AGENTS.md: el .dll suelto del Gestor de Mods (lo usa DDCoop.Blobs, dependencia de la logica de la App)
+       hay que referenciarlo TAMBIEN en el ejecutable o no entra en su .deps.json. -->
+  <ItemGroup>
+    <Reference Include="DDModManager.Core">
+      <HintPath>..\..\..\src\lib\DDModManager.Core.dll</HintPath>
+      <Private>true</Private>
+    </Reference>
+  </ItemGroup>
+
+</Project>

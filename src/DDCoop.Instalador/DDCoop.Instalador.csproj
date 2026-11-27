@@ -1,0 +1,34 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- [H5c] La herramienta de consola del cooperativo para el PC de un amigo:
+         · preparar : encuentra SU Darkest Dungeon (registro + libraryfolders.vdf), prepara la raíz espejo y el perfil
+                      cooperativo desde SU copia (reutiliza DDCoop.Juego.Instalacion; NO reparte el juego), y deja la
+                      App y el demonio listos. Aviso honesto del antivirus; nunca lo desactiva ni añade excepciones.
+         · detectar : solo lectura, dice qué ruta del juego encontraría.
+         · red anunciar|buscar : arnés del descubrimiento UDP para la prueba de dos procesos en 127.0.0.1.
+       Capa FINA: toda la lógica está en DDCoop.Juego (LocalizadorDeSteam, PreparacionCooperativa) y en
+       DDCoop.App.Logica (Descubrimiento), que se prueban sin el juego. docs\DISENO-APP.md. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>DDCoop.Instalador</RootNamespace>
+    <AssemblyName>DDCoop.Instalador</AssemblyName>
+    <ServerGarbageCollector>false</ServerGarbageCollector>
+    <!-- [Logo, 20-oct-2026] El logo aprobado por el dueno (recursos\logo.ico; se rehace con recursos\hacer-icono.ps1). -->
+    <ApplicationIcon>$(MSBuildThisFileDirectory)..\..\recursos\logo.ico</ApplicationIcon>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\DDCoop.Juego\DDCoop.Juego.csproj" />
+    <ProjectReference Include="..\DDCoop.App.Logica\DDCoop.App.Logica.csproj" />
+  </ItemGroup>
+
+  <!-- Trampa 1 de AGENTS.md: el .dll suelto del Gestor de Mods (que usa DDCoop.Blobs, dependencia de App.Logica)
+       hay que referenciarlo TAMBIEN en el ejecutable o no entra en su .deps.json. -->
+  <ItemGroup>
+    <Reference Include="DDModManager.Core">
+      <HintPath>$(MSBuildThisFileDirectory)..\lib\DDModManager.Core.dll</HintPath>
+      <Private>true</Private>
+    </Reference>
+  </ItemGroup>
+
+</Project>

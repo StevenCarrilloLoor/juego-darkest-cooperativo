@@ -1,0 +1,33 @@
+<Project>
+
+  <!-- Propiedades comunes de la solucion DDCoop (demonio del cooperativo).
+       DDCoop.Agente NO es de este flujo (se carga dentro del juego con hostfxr y fija su propio marco):
+       se excluye a proposito para no cambiarle nada. -->
+  <PropertyGroup Condition="'$(MSBuildProjectName)' != 'DDCoop.Agente'">
+    <TargetFramework>net9.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Deterministic>true</Deterministic>
+    <!-- Advertencias: las de nulabilidad son ERRORES (un nulo en un mensaje de red es un fallo de protocolo);
+         el resto se quedan como advertencias. No se documenta cada miembro publico (CS1591). -->
+    <WarningsAsErrors>$(WarningsAsErrors);nullable</WarningsAsErrors>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <!-- Regla 5 de AGENTS.md: nada de red al restaurar. La auditoria de NuGet consulta nuget.org. -->
+    <NuGetAudit>false</NuGetAudit>
+    <!-- Los mensajes del compilador en ingles y sin servidores vivos (regla 6): el segundo se pasa ademas
+         por linea de ordenes (-p:UseSharedCompilation=false -nodeReuse:false). -->
+    <UseSharedCompilation>false</UseSharedCompilation>
+  </PropertyGroup>
+
+  <!-- Espacios de nombres del nucleo visibles en todos los proyectos sin escribir el using. -->
+  <ItemGroup Condition="'$(MSBuildProjectName)' != 'DDCoop.Agente'">
+    <Using Include="DDCoop.Nucleo" />
+    <Using Include="DDCoop.Nucleo.Protocolo" />
+    <Using Include="DDCoop.Nucleo.Componentes" />
+    <!-- Cada proyecto ensena sus internos a su proyecto de pruebas (tests\<Proyecto>.Pruebas). -->
+    <InternalsVisibleTo Include="$(MSBuildProjectName).Pruebas" />
+  </ItemGroup>
+
+</Project>

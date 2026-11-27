@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Libro de reservas (I1-I5), leases de pueblo y depositos: implementa ILibroReservas y compania.
+       Depende SOLO de DDCoop.Nucleo (regla del mapa de modulos: docs\DISENO-DEMONIO.md, seccion 2). -->
+  <PropertyGroup>
+    <RootNamespace>DDCoop.Reservas</RootNamespace>
+    <AssemblyName>DDCoop.Reservas</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\DDCoop.Nucleo\DDCoop.Nucleo.csproj" />
+  </ItemGroup>
+
+</Project>

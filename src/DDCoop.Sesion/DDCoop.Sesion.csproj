@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Saludo, presencia, eleccion de Guardian y diario durable: implementa ISesion e IDiarioReplicado.
+       Depende SOLO de DDCoop.Nucleo (regla del mapa de modulos: docs\DISENO-DEMONIO.md, seccion 2). -->
+  <PropertyGroup>
+    <RootNamespace>DDCoop.Sesion</RootNamespace>
+    <AssemblyName>DDCoop.Sesion</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\DDCoop.Nucleo\DDCoop.Nucleo.csproj" />
+  </ItemGroup>
+
+</Project>

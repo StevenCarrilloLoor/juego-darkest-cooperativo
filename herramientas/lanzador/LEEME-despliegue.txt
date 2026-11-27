@@ -1,0 +1,61 @@
+ENTREGA PARA EL PC DEL AMIGO: EL LANZADOR DE UN CLIC Y EL PAQUETE DEL COOPERATIVO DE DARKEST DUNGEON (para el orquestador)
+Fuente del lanzador: src\DDCoop.Lanzador\ (C# 5, .NET Framework 4.8, que ya trae Windows 10 y 11). Diario: docs\DISENO-APP.md 0.h y 0.i.
+La carpeta que se despliega es entregas\para-el-amigo-<fecha>\ (la monta herramientas\lanzador\montar-entrega.ps1 y comprueba todo lo
+de abajo). La de entregas\lanzador-<fecha>\ es solo lo que sale del compilador.
+
+QUÉ HAY EN LA CARPETA DE LA ENTREGA (se copia tal cual; no hace falta nada más)
+- «Cooperativo Darkest Dungeon.exe»: el lanzador, con el logo del cooperativo dentro (es su icono). No pide administrador ni instala
+  nada de Windows.
+- DDCoop-para-amigos-<fecha>.zip: el paquete del cooperativo (App, demonio, instalador, el mod y las plantillas; ningún fichero del
+  juego ni ninguna ruta de este PC). La App y el instalador llevan también el logo.
+- DDCoop-para-amigos-<fecha>.zip.sha256: su huella de referencia («HEX  nombre.zip»). El lanzador la compara con el zip ANTES de
+  usarlo: si no cuadra (o no se lee), para sin copiar nada y le dice que le mande a Steven su registro.
+- LEEME-despliegue.txt: esto, con las huellas de esta entrega al final.
+
+CÓMO SE DESPLIEGA EN EL PC DEL AMIGO (por el canal de ayuda remota; con el permiso de Steven)
+1. Copiar los TRES ficheros (el .exe, el .zip y su .sha256) a «C:\Users\Public\Documents\Cooperativo Darkest\» (scp). Lo que ya hay
+   allí se queda como está (el DDCoop-para-amigos-20261020.zip, SHA-256 A84CC753…D437): no se borra ni se cambia. El lanzador usa el
+   paquete más nuevo por su NOMBRE (la fecha y su letra: «20261020b» va después de «20261020»). Comprobar allí la SHA-256 de los tres
+   con las de abajo (por ejemplo, certutil -hashfile "<fichero>" SHA256).
+2. Crear el acceso «C:\Users\Public\Desktop\Cooperativo Darkest Dungeon.lnk» (lo ven todos los usuarios de Windows, también el otro
+   usuario con el que se juega si sus Documentos están en OneDrive): destino «C:\Users\Public\Documents\Cooperativo Darkest\Cooperativo
+   Darkest Dungeon.exe», carpeta de inicio «C:\Users\Public\Documents\Cooperativo Darkest», sin argumentos, el icono del propio .exe (el
+   logo) y la descripción «Abre el cooperativo de Darkest Dungeon». Con PowerShell, en una línea:
+   $s=(New-Object -ComObject WScript.Shell).CreateShortcut('C:\Users\Public\Desktop\Cooperativo Darkest Dungeon.lnk'); $s.TargetPath='C:\Users\Public\Documents\Cooperativo Darkest\Cooperativo Darkest Dungeon.exe'; $s.WorkingDirectory='C:\Users\Public\Documents\Cooperativo Darkest'; $s.IconLocation='C:\Users\Public\Documents\Cooperativo Darkest\Cooperativo Darkest Dungeon.exe,0'; $s.Description='Abre el cooperativo de Darkest Dungeon'; $s.Save()
+   Si ya hay un acceso con ese nombre (de una entrega anterior), se aparta antes renombrándolo («….lnk.antes-de-la-ayuda-<fecha>»): no
+   se borra. [SUPUESTO] Escribir en C:\Users\Public\Desktop pide ser administrador; su usuario lo es. Si por el canal da «acceso
+   denegado», dejarle el acceso en su Escritorio y un .bat que lo copie (lo abre él).
+3. No abrir el lanzador por el canal: es una ventana y el canal no tiene escritorio. Para mirar sin hacer nada, desde una sesión suya con
+   escritorio: «Cooperativo Darkest Dungeon.exe» --comprobar.
+4. Para dar una versión nueva más adelante: copiar el zip nuevo Y su .sha256 junto al .exe, sin borrar los viejos. La próxima vez el
+   lanzador prepara el más nuevo, le pasa los datos de la App de la versión anterior (copiándolos) y deja la anterior como estaba.
+
+QUÉ HACE AL HACER DOBLE CLIC (en una ventana pequeña que dice cada paso; todo queda en su registro)
+1. Documentos de ESE usuario de Windows redirigidos (OneDrive u otra carpeta fija; la regla de Instalacion.ValorSigueAlPerfil): lo
+   dice, explica cómo entrar con el otro usuario de Windows (y cómo crearlo) y no sigue. Botón: «Otros usuarios» de Configuración.
+2. Sin el .NET Desktop Runtime 9: lo dice, botón a https://dotnet.microsoft.com/es-es/download/dotnet/9.0, y no sigue.
+3. Sin Darkest Dungeon en Steam (o a medias: «StateFlags» del appmanifest_262060.acf sin el bit 4): lo dice, botón a
+   steam://install/262060, y no sigue.
+4. La primera vez en ese usuario (o con un zip más nuevo): compara el zip con su .sha256; si hay una App del cooperativo de antes
+   abierta, la pone delante y pide cerrarla (no se prepara nada con ella abierta); copia el zip a %LOCALAPPDATA%\DDCoop\<zip sin
+   .zip>.a-medias-<hora>\, comprueba que la copia es idéntica, lo descomprime ahí y lo renombra a %LOCALAPPDATA%\DDCoop\<zip sin .zip>\;
+   con un zip más nuevo, le copia los datos de la App de la versión anterior (su nombre, su último anfitrión y su identidad; nunca sigue
+   un enlace ni copia la copia del juego); y ejecuta su app\DDCoop.Instalador.exe instalar --paquete … --juego … --sin-escritorio
+   --desde-el-lanzador, enseñando lo que dice (sin órdenes de Instalar.bat y con los DLC por su nombre). Mientras copia, descomprime e
+   instala, la X de la ventana no la cierra (lo dice). Si sale bien deja «instalado.txt»; si no, dice qué falla y UNA salida: mandarle a
+   Steven el registro (con su ruta exacta y un botón que abre su carpeta).
+5. Abre la App (app\DDCoop.App.exe de esa carpeta), espera a ver su ventana y se cierra sola. Si esa App ya está abierta, no abre otra:
+   la pone delante y se cierra (la App, además, no deja abrir una segunda con sus mismos datos: la segunda pone delante a la primera y
+   sale con el código 3). Las veces siguientes, tras las tres comprobaciones (menos de un segundo), va directo aquí.
+Nunca borra nada, no toca el juego, las partidas ni ajustes de Windows.
+
+DÓNDE DEJA LAS COSAS (en el usuario de Windows que lo abre)
+- %LOCALAPPDATA%\DDCoop\lanzador.log: lo que dijo la ventana, línea a línea, con la hora. Lo primero que hay que pedir si falla.
+- %LOCALAPPDATA%\DDCoop\DDCoop-para-amigos-<fecha>\: la copia del zip, el paquete descomprimido (con los datos de la App en
+  app\datos, incluido su registro app\datos\diagnostico\app.log) e «instalado.txt».
+- Lo que prepara el instalador del paquete: %USERPROFILE%\DDCoop-Darkest\ (copia de trabajo del juego y perfil cooperativo).
+
+CÓDIGOS DE SALIDA: 0 la App abierta o ya abierta (o, con --comprobar, todo listo); 1 falta algo (lo dice la ventana); 2 opciones mal.
+OPCIONES PARA PROBAR: --comprobar, --fuera-de-pantalla, --carpeta <carpeta de trabajo>, --destino-raiz <carpeta>,
+--destino-usuario <carpeta>, --simular-documentos <valor>, --simular-runtime <carpeta de .NET>, --simular-steam <carpeta de Steam>.
+Prueba de extremo a extremo (fuera de TRABAJOS GENERATIVOS): herramientas\lanzador\probar-lanzador.ps1 [-Mutantes].

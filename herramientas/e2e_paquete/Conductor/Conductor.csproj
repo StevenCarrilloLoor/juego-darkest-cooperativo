@@ -1,0 +1,38 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- CONDUCTOR de la prueba e2e_paquete (paquete A5p, encargo del 16-oct-2026): ensaya al AMIGO en este PC.
+       Ana  = la App de SRC sin ventana (DDCoop.App.Logica de esta solucion) + su demonio + el juego P del laboratorio.
+       Beto = la App DEL PAQUETE descomprimido (herramientas\e2e_paquete\Beto, otro proceso que carga la logica, el demonio,
+              el agente y las plantillas de la carpeta app\ del paquete), con la raiz F que preparo el Instalar.bat del
+              paquete desde la instalacion real (solo lectura).
+       El guion hace de las dos personas, como e2e_h5b: la lider decide por su App y cada duenio juega sus turnos de combate
+       EN SU JUEGO (eventos de SDL). No es codigo del producto: vive aqui, fuera de src\DDCoop.sln. Sin paquetes NuGet. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net9.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <RootNamespace>DDCoop.E2ePaquete</RootNamespace>
+    <AssemblyName>e2e_paquete_conductor</AssemblyName>
+    <PlatformTarget>x64</PlatformTarget>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <NuGetAudit>false</NuGetAudit>
+    <UseSharedCompilation>false</UseSharedCompilation>
+    <ServerGarbageCollector>false</ServerGarbageCollector>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\src\DDCoop.App.Logica\DDCoop.App.Logica.csproj" />
+    <ProjectReference Include="..\..\..\src\DDCoop.Juego\DDCoop.Juego.csproj" />
+  </ItemGroup>
+
+  <!-- Trampa 1 de AGENTS.md: el .dll suelto del Gestor de Mods hay que referenciarlo TAMBIEN en el ejecutable. -->
+  <ItemGroup>
+    <Reference Include="DDModManager.Core">
+      <HintPath>..\..\..\src\lib\DDModManager.Core.dll</HintPath>
+      <Private>true</Private>
+    </Reference>
+  </ItemGroup>
+
+</Project>

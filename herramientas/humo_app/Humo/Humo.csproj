@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- PRUEBA DE HUMO del DDCoop.App.exe DEL PAQUETE (D4, arreglos del paquete 20-oct-2026). Hasta hoy la App del paquete solo
+       se habia probado por un arnes que carga su DDCoop.App.Logica.dll (herramientas\e2e_paquete\Beto): su Program.Main y su
+       ventana no se habian ejecutado nunca. Este programa ARRANCA ESE .exe (sin juego), fuera de la pantalla y sin coger el foco
+       (opcion «fuera-de-pantalla» de la App, con dos guiones delante), mira desde fuera (Win32) que cargo su configuracion y ensena la pestana Sala, y
+       lo cierra con WM_CLOSE. No es codigo del producto: vive aqui, fuera de src\DDCoop.sln. Sin paquetes NuGet. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net9.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <RootNamespace>DDCoop.HumoApp</RootNamespace>
+    <AssemblyName>humo_app</AssemblyName>
+    <PlatformTarget>x64</PlatformTarget>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <NuGetAudit>false</NuGetAudit>
+    <UseSharedCompilation>false</UseSharedCompilation>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Solo para ProcesoJuego.Lanzar (CreateProcessW con SW_SHOWNOACTIVATE: la ventana sale sin robar el foco). -->
+    <ProjectReference Include="..\..\..\src\DDCoop.Juego\DDCoop.Juego.csproj" />
+  </ItemGroup>
+
+</Project>

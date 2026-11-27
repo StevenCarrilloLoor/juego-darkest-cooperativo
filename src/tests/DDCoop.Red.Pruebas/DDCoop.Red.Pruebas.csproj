@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Pruebas de DDCoop.Red. Paquetes de xunit, usings y la carpeta de datos: ..\Directory.Build.props. -->
+  <PropertyGroup>
+    <RootNamespace>DDCoop.Red.Pruebas</RootNamespace>
+    <AssemblyName>DDCoop.Red.Pruebas</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\DDCoop.Nucleo\DDCoop.Nucleo.csproj" />
+    <ProjectReference Include="..\..\DDCoop.Red\DDCoop.Red.csproj" />
+  </ItemGroup>
+
+</Project>

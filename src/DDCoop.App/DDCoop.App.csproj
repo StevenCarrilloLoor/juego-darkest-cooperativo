@@ -1,0 +1,35 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- [H5a] La App del cooperativo: ventana WinForms (ARQUITECTURA-v2 3.2) + superposicion fina encima del juego.
+       Capa FINA sobre DDCoop.App.Logica: solo pinta la VistaDeLaSala y llama a la logica. Maneja a SU demonio
+       (DDCoop.Demonio.exe, proceso hijo) por la consola EVT. docs\DISENO-APP.md. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <UseWindowsForms>true</UseWindowsForms>
+    <RootNamespace>DDCoop.App</RootNamespace>
+    <AssemblyName>DDCoop.App</AssemblyName>
+    <ApplicationHighDpiMode>SystemAware</ApplicationHighDpiMode>
+    <ApplicationVisualStyles>true</ApplicationVisualStyles>
+    <ApplicationUseCompatibleTextRendering>false</ApplicationUseCompatibleTextRendering>
+    <ApplicationDefaultFont>Segoe UI, 9pt</ApplicationDefaultFont>
+    <!-- [Logo, 20-oct-2026] El logo aprobado por el dueno (recursos\logo.ico, 256/48/32/16 px; se rehace con
+         recursos\hacer-icono.ps1). Va dentro del .exe y la ventana lo coge del .exe (Program.cs). -->
+    <ApplicationIcon>$(MSBuildThisFileDirectory)..\..\recursos\logo.ico</ApplicationIcon>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\DDCoop.App.Logica\DDCoop.App.Logica.csproj" />
+    <!-- El demonio va JUNTO a la App (su .exe se copia a la misma carpeta): la carpeta de salida es la carpeta
+         lista para copiar. La App no usa sus tipos; lo lanza como proceso. -->
+    <ProjectReference Include="..\DDCoop.Demonio\DDCoop.Demonio.csproj" />
+  </ItemGroup>
+
+  <!-- Trampa 1 de AGENTS.md: un .dll suelto hay que referenciarlo TAMBIEN en el ejecutable o no entra en su .deps.json. -->
+  <ItemGroup>
+    <Reference Include="DDModManager.Core">
+      <HintPath>$(MSBuildThisFileDirectory)..\lib\DDModManager.Core.dll</HintPath>
+      <Private>true</Private>
+    </Reference>
+  </ItemGroup>
+
+</Project>

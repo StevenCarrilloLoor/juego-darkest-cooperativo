@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- CONTRATOS del demonio. Sin entrada/salida (ni red, ni disco) y sin dependencias: solo la BCL.
+       Lo comun (marco, nulabilidad, usings) viene de ..\Directory.Build.props. -->
+  <PropertyGroup>
+    <RootNamespace>DDCoop.Nucleo</RootNamespace>
+    <AssemblyName>DDCoop.Nucleo</AssemblyName>
+  </PropertyGroup>
+
+</Project>

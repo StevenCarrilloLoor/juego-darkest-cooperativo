@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Biblioteca del cooperativo que maneja el juego desde fuera (lanzador) y carga el agente gestionado dentro
+       del proceso con hostfxr. Porte a C# de lo que en el laboratorio esta en Python (lab.py, sdl_remoto.py,
+       dentro.py, darkest.py). Sin dependencias de NuGet: solo la biblioteca estandar y Win32 por P/Invoke.
+       Se declara TODO lo que hace falta aqui: el proyecto compila por si solo, exista o no src\Directory.Build.props
+       (ese fichero lo crea otro flujo; este proyecto no lo hereda, ver Directory.Build.props de esta carpeta). -->
+  <PropertyGroup>
+    <TargetFramework>net9.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <LangVersion>latest</LangVersion>
+    <RootNamespace>DDCoop.Juego</RootNamespace>
+    <AssemblyName>DDCoop.Juego</AssemblyName>
+    <PlatformTarget>x64</PlatformTarget>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <ManagePackageVersionsCentrally>false</ManagePackageVersionsCentrally>
+    <ImportDirectoryBuildTargets>false</ImportDirectoryBuildTargets>
+  </PropertyGroup>
+
+</Project>

@@ -1,0 +1,47 @@
+# Cooperativo DD1 — lo que NO se sube (guía: TRABAJOS GENERATIVOS\_archivo\orden-20261020\SUBIR-A-GITHUB.md)
+
+# Compilados, entornos y cachés
+bin/
+obj/
+.vs/
+*.user
+TestResults/
+__pycache__/
+*.pyc
+
+# Entregas: el lanzador y los paquetes van a una Release de GitHub, nunca al repo
+entregas/
+
+# Copias de los originales antes de cada cambio: la historia de git las sustituye
+respaldos/
+
+# Evidencia de las pruebas (registros del juego, capturas, partidas, rutas de este PC) y compilados auxiliares
+**/ejecuciones/
+herramientas/compilado-aparte/
+herramientas/**/agente/
+herramientas/**/agente-compilado/
+herramientas/paquete-amigo/compilado/
+herramientas/e2e_h2/verificacion-v2-20261005/
+herramientas/preparar-amigo/instalar-por-canal-*.ps1
+herramientas/probar/sesiones/
+**/capturas/
+src/tests/**/evidencia/
+
+# Partidas y guardados del juego, aunque sean de la campaña de pruebas del laboratorio
+copias-de-partida/
+herramientas/**/estados/
+src/tests/datos/
+
+# Investigación cruda: desensamblados, direcciones del ejecutable del juego y notas de sesión
+investigacion/
+
+# Notas de sesión con datos del PC de un amigo y de este PC
+CONTINUAR.md
+
+# Restos sueltos de este PC (registro del juego y dos ficheros vacíos)
+prueba-enet-16-43.log
+/PestanaParidad.cs
+/PestanaSala.cs
+
+# Simbolos de depuracion de la dll del Gestor de Mods: llevan rutas de este PC
+src/lib/*.pdb

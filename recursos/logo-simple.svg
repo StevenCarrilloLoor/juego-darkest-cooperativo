@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32">
+<!-- Logo simplificado del Cooperativo Darkest Dungeon para 32 y 16 px (aprobado el 20-oct-2026; ver logo.svg). -->
+<rect x="0.75" y="0.75" width="30.5" height="30.5" rx="6.5" fill="#120D0B" stroke="#B08A3E" stroke-width="1.5"/>
+<path d="M11.5,26 C15,26 16.5,23 15.6,19.8 C14.8,17 12.2,15.2 9.5,7.5 C8.6,12.6 6.6,15.2 6.6,19.6 C6.6,23.3 8.6,26 11.5,26 Z" fill="#C8352A"/>
+<path d="M20.5,26 C17,26 15.5,23 16.4,19.8 C17.2,17 19.8,15.2 22.5,7.5 C23.4,12.6 25.4,15.2 25.4,19.6 C25.4,23.3 23.4,26 20.5,26 Z" fill="#E8A531"/>
+</svg>

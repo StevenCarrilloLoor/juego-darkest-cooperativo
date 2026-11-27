@@ -1,0 +1,79 @@
+COOPERATIVO DE DARKEST DUNGEON — para jugar la campaña con Steven
+=================================================================
+
+QUÉ NECESITAS
+  1. Darkest Dungeon de Steam con sus DLC: los mismos que tenga Steven. Si os falta o sobra
+     alguno, la App te dice cuál al unirte. No hace falta cambiar el idioma de tu juego: el
+     cooperativo usa su propia copia del juego (en español) y tu juego de siempre se queda
+     como está.
+  2. Un programa gratuito de Microsoft: el «.NET Desktop Runtime 9» para Windows x64.
+     Instálalo tú, SOLO desde la página oficial de Microsoft:
+        https://dotnet.microsoft.com/es-es/download/dotnet/9.0
+     En la columna «.NET Desktop Runtime» elige Windows «x64» (el instalador), ábrelo y
+     sigue los pasos. Si no lo tienes, Instalar.bat te lo avisa.
+  3. Estar en la misma red que Steven: ZeroTier (o la VPN que os diga Steven). Él te dice
+     cómo entrar en su red y te pasa su dirección (por ejemplo 10.147.17.5:34333) o un
+     código corto para unirte a su partida.
+  4. Tu carpeta «Documentos» de Windows en su sitio de siempre (dentro de tu carpeta de
+     usuario). Si OneDrive hace copia de seguridad de tus Documentos (pasa mucho en
+     Windows 11), Instalar.bat se para y te lo explica: no cambies nada de OneDrive,
+     avísale a Steven.
+
+CÓMO SE INSTALA (una sola vez)
+  1. Descomprime este .zip entero en una carpeta tuya (por ejemplo, Descargas): clic
+     derecho en el .zip → «Extraer todo…». No lo abras sin descomprimir.
+  2. Entra en la carpeta «DDCoop-para-amigos-…» y haz doble clic en «Instalar.bat».
+     Si sale un aviso azul de Windows, lee el apartado de abajo.
+  3. Lee la ventana negra. Si pone «LISTO», ya está: pulsa una tecla para cerrarla.
+
+  Instalar.bat busca tu Darkest Dungeon (solo lo mira), prepara una copia de trabajo del
+  juego y un perfil cooperativo en la carpeta «DDCoop-Darkest» de tu usuario de Windows y
+  deja en el escritorio el acceso «Cooperativo Darkest Dungeon». Tu juego y tu partida de
+  siempre no se tocan.
+
+EL AVISO AZUL DE WINDOWS («Windows protegió su PC»)
+  La primera vez que abras Instalar.bat o la App, Windows puede enseñarte una ventana azul
+  «Windows protegió su PC» (o preguntarte si quieres ejecutar un archivo cuyo editor no se
+  puede comprobar). Sale porque estos programas los ha hecho Steven, no llevan la firma
+  digital de una empresa y vienen de internet; no quiere decir que tengan nada malo.
+  Abrirlos es decisión tuya: si te fías de Steven, pulsa «Más información» y después
+  «Ejecutar de todas formas». Si no te fías, no los abras y pregúntale.
+  Para abrirlos no desactives SmartScreen, ni el «Control inteligente de aplicaciones», ni
+  tu antivirus. Si Windows lo bloquea sin darte la opción de ejecutarlo (por ejemplo, un
+  aviso del «Control inteligente de aplicaciones»), no busques cómo saltártelo: avísale a
+  Steven.
+
+CÓMO SE JUEGA
+  1. Doble clic en «Cooperativo Darkest Dungeon» del escritorio (o en «Abrir el
+     cooperativo.bat» de esta carpeta).
+  2. En la pestaña «Sala» escribe tu nombre, pon la dirección o el código que te pase
+     Steven y pulsa «Unirse».
+  3. La App abre el juego sola (tarda hasta un minuto) y carga la partida de Steven.
+     No toques el juego mientras carga.
+  4. Cuando te toque un héroe tuyo, juégalo en tu juego como siempre. La pestaña
+     «Actividad» cuenta lo que hace cada uno.
+  5. Para terminar, cierra la App: ella cierra el juego.
+
+SI ALGO FALLA
+  - Si Windows Defender u otro antivirus avisa al abrir el juego desde la App, no lo desactives ni cambies nada: avísale a Steven.
+  - Si Instalar.bat dice «No se ha podido terminar», la línea con «✗» dice qué falta y
+    cómo arreglarlo. Arréglalo y vuelve a hacer doble clic en Instalar.bat (lo que ya
+    estaba hecho no se repite ni se borra).
+  - Si la App o Instalar.bat dicen que falta algo del cooperativo (la carpeta «plantillas»,
+    «agente» o un fichero de «app»): vuelve a descomprimir el .zip entero en una carpeta
+    nueva y haz doble clic en el «Instalar.bat» de esa carpeta nueva. Así la App nueva
+    queda lista y el acceso «Cooperativo Darkest Dungeon» del escritorio pasa a abrir la
+    carpeta nueva. Tu copia del juego y tu partida cooperativa (en «DDCoop-Darkest») se
+    aprovechan; solo tendrás que volver a escribir tu nombre en la pestaña «Sala».
+  - Si la App dice que esa carpeta del cooperativo «aún no está instalada», cierra la App
+    y haz doble clic en el «Instalar.bat» de esa carpeta.
+  - Si Instalar.bat dice que tu juego no trae el idioma español, sigue el arreglo que te
+    da en esa misma línea.
+  - Si no conectas con Steven, comprueba que te ha pasado bien la dirección o el código y
+    que los dos estáis en la misma red (la que os diga Steven, por ejemplo ZeroTier).
+    Si Windows pregunta por el cortafuegos al buscar partidas, es decisión tuya: para
+    unirte con la dirección no hace falta.
+  - Si se queda parado o pasa algo raro: en la App, pestaña «Diagnóstico», pulsa
+    «Guardar paquete de diagnóstico» y mándale ese fichero a Steven.
+
+Nada de esto cambia tu juego, tu partida de siempre ni la configuración de Windows.

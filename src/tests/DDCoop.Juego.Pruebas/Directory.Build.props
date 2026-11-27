@@ -1,0 +1,3 @@
+<Project>
+  <!-- Igual que en DDCoop.Juego: aisla este proyecto de pruebas del src\Directory.Build.props del orquestador. -->
+</Project>

@@ -1,0 +1,5 @@
+<Project>
+  <!-- Aisla este proyecto del arbol de src\: MSBuild deja de buscar hacia arriba al encontrar este fichero, asi
+       que NO hereda el src\Directory.Build.props que crea el orquestador (regla del encargo: debe compilar solo).
+       Vacio a proposito. Si el orquestador quiere que herede props comunes, que lo diga y se quita. -->
+</Project>

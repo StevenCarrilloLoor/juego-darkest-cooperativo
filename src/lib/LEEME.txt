@@ -1,0 +1,2 @@
+﻿DDModManager.Core.dll copiada del Gestor de Mods DD1 (src\DDModManager.Core\bin\Release\net9.0-windows, compilada el 2026-08-18 12:08). SHA-256: 6F0C8EED6FE588FCA672D92F08673000BDBB0573984B42FFF94E8A9659DC44A6
+Se referencia como binario para NO compilar ni escribir dentro del proyecto del Gestor. Si el Gestor cambia su codec o su escaner, recompilar ALLI y volver a copiar aqui apuntando la fecha y el hash.

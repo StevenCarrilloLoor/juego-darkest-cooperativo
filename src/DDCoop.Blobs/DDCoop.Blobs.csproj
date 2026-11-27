@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Almacen de blobs por SHA-256, transferencia troceada y blob de incursion (DSON).
+       Depende SOLO de DDCoop.Nucleo (regla del mapa de modulos: docs\DISENO-DEMONIO.md, seccion 2). -->
+  <PropertyGroup>
+    <RootNamespace>DDCoop.Blobs</RootNamespace>
+    <AssemblyName>DDCoop.Blobs</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\DDCoop.Nucleo\DDCoop.Nucleo.csproj" />
+  </ItemGroup>
+
+  <!-- Codec DSON, escaner de mods y orden de carga del Gestor de Mods, como BINARIO (ver ..\lib\LEEME.txt).
+       No se compila ni se toca nada dentro de la carpeta del Gestor. -->
+  <ItemGroup>
+    <Reference Include="DDModManager.Core">
+      <HintPath>$(MSBuildThisFileDirectory)..\lib\DDModManager.Core.dll</HintPath>
+      <Private>true</Private>
+    </Reference>
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- [H5a] Pruebas de la App: la logica (DDCoop.App.Logica), la ventana (DDCoop.App, sin mostrarla al usuario) y las
+       de punta a punta con DEMONIOS DE VERDAD como procesos y el juego de mentira (nunca el juego real).
+       Paquetes de xunit, usings y la carpeta de datos: ..\Directory.Build.props. -->
+  <PropertyGroup>
+    <RootNamespace>DDCoop.App.Pruebas</RootNamespace>
+    <AssemblyName>DDCoop.App.Pruebas</AssemblyName>
+    <UseWindowsForms>true</UseWindowsForms>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\DDCoop.Nucleo\DDCoop.Nucleo.csproj" />
+    <ProjectReference Include="..\..\DDCoop.App.Logica\DDCoop.App.Logica.csproj" />
+    <ProjectReference Include="..\..\DDCoop.App\DDCoop.App.csproj" />
+    <!-- El ejecutable del demonio junto a las pruebas (las de punta a punta lo lanzan como proceso). -->
+    <ProjectReference Include="..\..\DDCoop.Demonio\DDCoop.Demonio.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Reference Include="DDModManager.Core">
+      <HintPath>$(MSBuildThisFileDirectory)..\..\lib\DDModManager.Core.dll</HintPath>
+      <Private>true</Private>
+    </Reference>
+  </ItemGroup>
+
+</Project>

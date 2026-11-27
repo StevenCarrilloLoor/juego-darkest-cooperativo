@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- [H5a] La LOGICA de la App del cooperativo, SIN ventanas: habla con DDCoop.Demonio.exe por su consola
+       (lineas EVT y ordenes), lleva el estado de la sala, el reparto de heroes, la paridad legible, los
+       adaptadores de red, la importacion de campana (copia) y el registro de diagnostico. Se prueba sin el juego.
+       La ventana (WinForms) esta en DDCoop.App y solo pinta lo que esto calcula. docs\DISENO-APP.md. -->
+  <PropertyGroup>
+    <RootNamespace>DDCoop.App.Logica</RootNamespace>
+    <AssemblyName>DDCoop.App.Logica</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Contratos (sin E/S): RepartoDeHeroes, enumeraciones del cable. -->
+    <ProjectReference Include="..\DDCoop.Nucleo\DDCoop.Nucleo.csproj" />
+    <!-- CarpetasProhibidas (regla 1 de AGENTS.md): una sola definicion para todo el cooperativo. -->
+    <ProjectReference Include="..\DDCoop.Blobs\DDCoop.Blobs.csproj" />
+    <!-- [H5b] Preparar el juego real desde la App: raiz espejo y perfil (Instalacion), tabla de compilaciones,
+         deteccion del juego (LocalizadorDeSteam) y la comprobacion B-2 de Documentos redirigidos. Solo esas piezas:
+         la App NO lanza el juego (lo lanza su demonio con las opciones -juego-*). -->
+    <ProjectReference Include="..\DDCoop.Juego\DDCoop.Juego.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Las pruebas de la App (tests\DDCoop.App.Pruebas) prueban la logica y la ventana a la vez. -->
+    <InternalsVisibleTo Include="DDCoop.App.Pruebas" />
+  </ItemGroup>
+
+</Project>
