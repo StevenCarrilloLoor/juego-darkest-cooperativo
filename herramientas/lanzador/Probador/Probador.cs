@@ -97,6 +97,10 @@ namespace DDCoop.Lanzador.Probador
         private readonly Dictionary<string, string> _a = new Dictionary<string, string>(StringComparer.Ordinal);
         private Informe _i;
         private string _salida, _publica, _local, _exe, _zipNombre, _huella, _raizF, _usuarioF, _capturas;
+        // [27-nov-2026] Antes eran fijos («20 de octubre de 2026» y «DDCoop-para-amigos-20261021.zip»): con el paquete del 27-nov
+        // el zip «mas nuevo» de pega (21-oct) era MAS VIEJO que el probado y (a2), (c), (d0) y (d) fallaban por el dato, no por el
+        // lanzador. Ahora salen del zip que se prueba: su fecha en llano y un zip de pega con la fecha del dia siguiente.
+        private string _fechaDelZip, _zipMasNuevo, _fechaDelZipMasNuevo;
         private int _ficherosDelZip;
 
         public Extremo(string[] args)
@@ -144,6 +148,14 @@ namespace DDCoop.Lanzador.Probador
             _exe = Path.Combine(_publica, NombreDelExe);
             File.Copy(exeOrigen, _exe);
             _zipNombre = Path.GetFileName(zipOrigen);
+            _fechaDelZip = Logica.FechaDelPaquete(_zipNombre);
+            string claveDelZip = Logica.ClaveDeFecha(_zipNombre);
+            _zipMasNuevo = claveDelZip.Length >= 8
+                ? Logica.PrefijoDelPaquete + DateTime.ParseExact(claveDelZip.Substring(0, 8), "yyyyMMdd", CultureInfo.InvariantCulture).AddDays(1).ToString("yyyyMMdd", CultureInfo.InvariantCulture) + ".zip"
+                : Logica.PrefijoDelPaquete + "sin-fecha.zip";
+            _fechaDelZipMasNuevo = Logica.FechaDelPaquete(_zipMasNuevo);
+            _i.Comprobar(_fechaDelZip != null && _fechaDelZipMasNuevo != null,
+                "(0) el paquete lleva su fecha en el nombre («" + _zipNombre + "»: " + (_fechaDelZip ?? "SIN FECHA") + "); el de pega mas nuevo sera «" + _zipMasNuevo + "»");
             File.Copy(zipOrigen, Path.Combine(_publica, _zipNombre));
             // [20-oct-2026] El paquete va con su huella de referencia al lado (<zip>.sha256), como se despliega.
             bool conHuella = File.Exists(zipOrigen + ".sha256");
@@ -220,8 +232,8 @@ namespace DDCoop.Lanzador.Probador
             _i.Comprobar(r.Any(l => l.StartsWith("paso:    Bien: está en su sitio («", StringComparison.Ordinal)), "(a2) Documentos: «Bien: está en su sitio»");
             _i.Comprobar(r.Any(l => l.StartsWith("paso:    Bien: instalado (versión 9.", StringComparison.Ordinal)), "(a2) runtime: «" + Primero(r, "paso:    Bien: instalado (versión") + "»");
             _i.Comprobar(r.Any(l => l == @"paso:    Bien: instalado en «D:\SteamLibrary\steamapps\common\DarkestDungeon»."), "(a2) juego: «" + Primero(r, "paso:    Bien: instalado en") + "»");
-            _i.Comprobar(r.Any(l => l.StartsWith("paso:    Primera vez en este usuario de Windows: lo preparo ahora (el paquete del 20 de octubre de 2026, «" + _zipNombre + "»)", StringComparison.Ordinal)),
-                "(a2) «Primera vez en este usuario de Windows: lo preparo ahora (el paquete del 20 de octubre de 2026, …)»");
+            _i.Comprobar(r.Any(l => l.StartsWith("paso:    Primera vez en este usuario de Windows: lo preparo ahora (el paquete del " + _fechaDelZip + ", «" + _zipNombre + "»)", StringComparison.Ordinal)),
+                "(a2) «Primera vez en este usuario de Windows: lo preparo ahora (el paquete del " + _fechaDelZip + ", …)»");
             _i.Comprobar(r.Any(l => l.StartsWith("paso:    [modo comprobar] Lo copiaría a", StringComparison.Ordinal)), "(a2) dice lo que haria, en modo comprobar");
             _i.Comprobar(r.Any(l => l == "paso:    Huella del paquete comprobada: es la misma que la de su «.sha256» (" + Logica.HuellaCorta(_huella) + ")."),
                 "(a2) compara el paquete con su huella de referencia ya en modo comprobar (solo lee)");
@@ -516,7 +528,7 @@ namespace DDCoop.Lanzador.Probador
             var antes = Instantanea(_local, true);
             var r = CorrerQueSeCierra("(c)", _exe, _local, TimeSpan.FromMinutes(2), "--fuera-de-pantalla", "--carpeta", _local, "--destino-raiz", _raizF, "--destino-usuario", _usuarioF);
             if (r == null) return null;
-            _i.Comprobar(r.Any(l => l.StartsWith("paso:    Ya está preparado en este usuario (el paquete del 20 de octubre de 2026, «" + _zipNombre + "»): voy directo a la App.", StringComparison.Ordinal)),
+            _i.Comprobar(r.Any(l => l.StartsWith("paso:    Ya está preparado en este usuario (el paquete del " + _fechaDelZip + ", «" + _zipNombre + "»): voy directo a la App.", StringComparison.Ordinal)),
                 "(c) «Ya está preparado en este usuario (…): voy directo a la App.»");
             _i.Comprobar(!r.Any(l => l.StartsWith("paso:    Copiando", StringComparison.Ordinal) || l.StartsWith("paso:    Descomprimiendo", StringComparison.Ordinal) ||
                                      l.StartsWith("# instalador", StringComparison.Ordinal) || l.StartsWith("paso:    Instalando", StringComparison.Ordinal)),
@@ -584,10 +596,10 @@ namespace DDCoop.Lanzador.Probador
         private void CasoD0()
         {
             _i.Decir("");
-            _i.Decir("(d0) con la App anterior ABIERTA y un zip MAS NUEVO de pega (DDCoop-para-amigos-20261021.zip): no prepara el nuevo y pide cerrarla");
+            _i.Decir("(d0) con la App anterior ABIERTA y un zip MAS NUEVO de pega (" + _zipMasNuevo + "): no prepara el nuevo y pide cerrarla");
             string viejo = Path.Combine(_local, Logica.CarpetaDelPaquete(_zipNombre));
             string appVieja = Path.Combine(viejo, Logica.CarpetaDelPaquete(_zipNombre), "app", "DDCoop.App.exe");
-            string nuevoZip = "DDCoop-para-amigos-20261021.zip";
+            string nuevoZip = _zipMasNuevo;
             File.Copy(Path.Combine(_publica, _zipNombre), Path.Combine(_publica, nuevoZip));
             File.WriteAllText(Path.Combine(_publica, nuevoZip + ".sha256"), _huella + "  " + nuevoZip + "\r\n", new UTF8Encoding(false));
             _i.Comprobar(Sha256(Path.Combine(_publica, nuevoZip)) == _huella, "(d0) «" + nuevoZip + "» y su .sha256 junto al lanzador, con el mismo contenido (misma huella)");
@@ -608,7 +620,7 @@ namespace DDCoop.Lanzador.Probador
                                  !r.Any(l => l.StartsWith("paso:    Copiando", StringComparison.Ordinal)), "(d0) vio la App anterior abierta (pid " + app.Id + ") y no copio nada");
                 }
 
-                _i.Comprobar(!Directory.Exists(Path.Combine(_local, "DDCoop-para-amigos-20261021")) && Directory.GetDirectories(_local).Count(d => Path.GetFileName(d).Contains(".a-medias-")) == 0,
+                _i.Comprobar(!Directory.Exists(Path.Combine(_local, Logica.CarpetaDelPaquete(_zipMasNuevo))) && Directory.GetDirectories(_local).Count(d => Path.GetFileName(d).Contains(".a-medias-")) == 0,
                     "(d0) en disco: ni la version nueva ni nada a medias");
                 _i.Comprobar(EsperarVeces(registroApp, "ha pedido verme", avisos0 + 1), "(d0) la App anterior recibio el aviso (que se vea)");
                 CerrarAppPorPid("(d0)", app.Id, appVieja);
@@ -621,10 +633,10 @@ namespace DDCoop.Lanzador.Probador
         private void CasoD()
         {
             _i.Decir("");
-            _i.Decir("(d) el zip MAS NUEVO (DDCoop-para-amigos-20261021.zip): instala ese sin borrar el anterior y le pasa los datos de la App");
+            _i.Decir("(d) el zip MAS NUEVO (" + _zipMasNuevo + "): instala ese sin borrar el anterior y le pasa los datos de la App");
             string viejo = Path.Combine(_local, Logica.CarpetaDelPaquete(_zipNombre));
             string datosViejos = Path.Combine(viejo, Logica.CarpetaDelPaquete(_zipNombre), "app", "datos");
-            string nuevoZip = "DDCoop-para-amigos-20261021.zip";
+            string nuevoZip = _zipMasNuevo;
             // Los datos de la version anterior, como los tendria el amigo: su nombre, la identidad de su demonio (de pega), la copia del
             // juego que la App se hace dentro de sus datos (no se copia) y un enlace a otra carpeta (no se sigue).
             string jsonViejo = LeerTodo(Path.Combine(datosViejos, "app.json"));
@@ -640,15 +652,15 @@ namespace DDCoop.Lanzador.Probador
             _i.Comprobar(LeerTodo(Path.Combine(datosViejos, "app.json")).Contains("\"Nombre\": \"Beto de prueba\"") && enlace,
                 "(d) los datos de la version anterior: nombre «Beto de prueba», identidad de pega, juego\\raiz-espejo y un enlace (junction) a «" + fuera + "»");
             var antesViejo = Instantanea(viejo, false);
-            string final = Path.Combine(_local, "DDCoop-para-amigos-20261021");
+            string final = Path.Combine(_local, Logica.CarpetaDelPaquete(_zipMasNuevo));
             string paqueteNuevo = Path.Combine(final, Logica.CarpetaDelPaquete(_zipNombre));
             string appEsperada = Path.Combine(paqueteNuevo, "app", "DDCoop.App.exe");
             string datosNuevos = Path.Combine(paqueteNuevo, "app", "datos");
             var r = CorrerQueSeCierra("(d)", _exe, _local, TimeSpan.FromMinutes(5), "--fuera-de-pantalla", "--carpeta", _local, "--destino-raiz", _raizF, "--destino-usuario", _usuarioF);
             if (r == null) return;
-            _i.Comprobar(r.Any(l => l == "paso:    Hay un paquete más nuevo junto al lanzador (el paquete del 21 de octubre de 2026, «" + nuevoZip + "»): lo preparo. Lo que ya había («" +
+            _i.Comprobar(r.Any(l => l == "paso:    Hay un paquete más nuevo junto al lanzador (el paquete del " + _fechaDelZipMasNuevo + ", «" + nuevoZip + "»): lo preparo. Lo que ya había («" +
                                     Path.GetFileName(viejo) + "») se queda como está."),
-                "(d) «Hay un paquete más nuevo junto al lanzador (…21 de octubre…): lo preparo. Lo que ya había (…) se queda como está.»");
+                "(d) «Hay un paquete más nuevo junto al lanzador (…" + _fechaDelZipMasNuevo + "…): lo preparo. Lo que ya había (…) se queda como está.»");
             _i.Comprobar(r.Any(l => l.StartsWith("paso:    Copiado y comprobado", StringComparison.Ordinal)) && r.Any(l => l == "paso:    Descomprimido: " + _ficherosDelZip + " ficheros en «" + final + "».") &&
                          r.Any(l => l == "# instalador codigo=0"), "(d) copia, comprueba, descomprime (" + _ficherosDelZip + ") e instala el nuevo (codigo 0)");
             _i.Comprobar(File.Exists(Path.Combine(final, "instalado.txt")) && LeerTodo(Path.Combine(final, "instalado.txt")).Contains("paquete=" + nuevoZip), "(d) en disco: «instalado.txt» del nuevo");
