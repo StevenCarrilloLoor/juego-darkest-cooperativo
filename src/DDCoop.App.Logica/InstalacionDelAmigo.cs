@@ -204,7 +204,8 @@ public static class InstalacionDelAmigo
         var p = PreparacionDelJuego.Preparar(rutas, e, desdeElInstalador: true); // [D5] arreglos dichos para Instalar.bat
         problemas.AddRange(p.Problemas);
         hecho.AddRange(p.Hecho);
-        if (habiaRaiz && p.Listo) hecho.Add($"La copia de trabajo del juego ya estaba en «{raiz}»: se deja como está (no se pisa nada).");
+        // [27-nov-2026] Si se puso al dia su ejecutable (Steam actualizo el juego), eso ya lo dice la frase de PreparacionDelJuego.
+        if (habiaRaiz && p.Listo && !p.Hecho.Any(h => h.StartsWith(PreparacionDelJuego.EjecutablePuestoAlDia, StringComparison.Ordinal))) hecho.Add($"La copia de trabajo del juego ya estaba en «{raiz}»: se deja como está (no se pisa nada).");
         if (p.Compilacion.Length > 0) hecho.Add($"Versión del juego: {p.Compilacion} (el cooperativo la conoce).");
         if (problemas.Count > 0) return new InformeDeInstalacion(problemas, hecho, avisos, juego, rutas, datos, "", "");
 

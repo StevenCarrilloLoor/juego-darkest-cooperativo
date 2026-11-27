@@ -104,6 +104,65 @@ public sealed partial class Instalacion
         return (enlazadas, copiadas);
     }
 
+    /// <summary>
+    /// [27-nov-2026] ¿Tiene la raiz espejo `raiz` un ejecutable sin Steam DISTINTO del del juego `rutaJuego`? La raiz COPIA el
+    /// ejecutable una sola vez y ENLAZA los datos: cuando Steam actualiza el juego, los datos se ven al dia pero el ejecutable
+    /// de la raiz se queda en la compilacion de antes (paso el 4-nov-2026 con la 26437048). Solo lee. False si falta alguno
+    /// de los dos (no hay nada que comparar).
+    /// </summary>
+    public static bool EjecutableViejo(string raiz, string rutaJuego)
+    {
+        string enRaiz = Path.Combine(raiz, SubEjecutable), enJuego = Path.Combine(rutaJuego, SubEjecutable);
+        if (!File.Exists(enRaiz) || !File.Exists(enJuego)) return false;
+        if (new FileInfo(enRaiz).Length != new FileInfo(enJuego).Length) return true;
+        return !string.Equals(Sha256(enRaiz), Sha256(enJuego), StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// [27-nov-2026] Pone al dia el ejecutable sin Steam de la raiz espejo `raiz` con el del juego `rutaJuego` (que solo se LEE):
+    /// el viejo NO se borra, se APARTA renombrandolo en su misma carpeta (`Darkest.exe.&lt;build&gt;` si el cooperativo conoce su
+    /// compilacion, o `Darkest.exe.&lt;12 primeros del SHA-256&gt;`; con `-&lt;fecha&gt;` detras si ese nombre ya existe), como hizo
+    /// el laboratorio con sus raices. Lo demas de la raiz (enlaces, mods, `svn_revision.txt`) no se toca. Devuelve el nombre
+    /// con que quedo apartado el viejo. Si no hay nada que renovar, lanza <see cref="FalloNativo"/>.
+    /// </summary>
+    public static string RenovarEjecutable(string raiz, string rutaJuego)
+    {
+        string enRaiz = Path.Combine(raiz, SubEjecutable), enJuego = Path.Combine(rutaJuego, SubEjecutable);
+        if (!File.Exists(enJuego)) throw new FalloNativo("no encuentro el ejecutable sin Steam del juego: " + enJuego);
+        if (!File.Exists(enRaiz)) throw new FalloNativo("la raiz espejo no tiene ejecutable que renovar: " + enRaiz);
+        string shaViejo = Sha256(enRaiz);
+        string sufijo = Compilaciones.Buscar(shaViejo)?.BuildSteam.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? shaViejo[..12];
+        string apartado = enRaiz + "." + sufijo;
+        if (File.Exists(apartado) || Directory.Exists(apartado))
+            apartado = enRaiz + "." + sufijo + "-" + DateTime.Now.ToString("yyyyMMdd-HHmmss", System.Globalization.CultureInfo.InvariantCulture);
+        if (File.Exists(apartado) || Directory.Exists(apartado)) throw new FalloNativo("ya existe " + apartado + ": no aparto el ejecutable viejo encima");
+
+        // Primero se copia el nuevo a un nombre temporal y solo entonces se aparta el viejo y se pone el nuevo en su sitio:
+        // si algo falla a medias, la raiz sigue con su ejecutable de antes (se deshace lo hecho; solo se quita la copia
+        // temporal, que es nuestra). Con el juego abierto, apartar el viejo falla y no cambia nada.
+        string temporal = enRaiz + ".nuevo-" + Guid.NewGuid().ToString("N")[..8];
+        try
+        {
+            File.Copy(enJuego, temporal, overwrite: false);
+            File.Move(enRaiz, apartado);
+        }
+        catch
+        {
+            try { if (File.Exists(temporal)) File.Delete(temporal); } catch { /* la copia temporal se queda con su nombre */ }
+            throw;
+        }
+
+        try { File.Move(temporal, enRaiz); }
+        catch
+        {
+            try { File.Move(apartado, enRaiz); } catch { /* el viejo se queda apartado con su nombre: lo dice el error */ }
+            try { if (File.Exists(temporal)) File.Delete(temporal); } catch { /* idem */ }
+            throw;
+        }
+
+        return Path.GetFileName(apartado);
+    }
+
     private static void EnlazarDirectorio(string enlace, string objetivo)
     {
         var psi = new System.Diagnostics.ProcessStartInfo("cmd.exe", $"/c mklink /J \"{enlace}\" \"{objetivo}\"")
