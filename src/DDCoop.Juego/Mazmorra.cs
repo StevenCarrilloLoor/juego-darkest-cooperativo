@@ -296,6 +296,16 @@ public sealed class MapaDeMazmorra
         casillas.FirstOrDefault(c => c.Casilla.TrampaVista && !decididas.Contains(pasillo + ":" + c.Marcha)
                                      && c.Centro - 360.0 - x > 0 && c.Centro - 360.0 - x <= alcance);
 
+    /// <summary>La curiosidad de pasillo que acaba de ROBAR un heroe cleptomano con el grupo en <paramref name="x"/>: la
+    /// pendiente (y no pasada) mas cercana, a menos de una baldosa. [MEDIDO 27-nov-2026, e2e_h4b, juegos P y Q: al volver
+    /// de rooQ a rooP por coPQ el registro dice `Loot: ...` sin que nadie abra la curiosidad de la marcha 4, sale un rotulo
+    /// sin botones y la partida pasa su `content` de 7 a 0, pero ESCRIBE eso tarde (hasta ~6 s despues): quien decide por
+    /// la partida la sigue viendo pendiente un rato.] <paramref name="pasadas"/> = claves «pasillo:marcha».</summary>
+    public static BaldosaEnMarcha? CurioDelRobo(IReadOnlyList<BaldosaEnMarcha> casillas, string pasillo, double x,
+        IReadOnlySet<string> pasadas) =>
+        casillas.Where(c => c.Casilla.CurioPendiente && !pasadas.Contains(pasillo + ":" + c.Marcha) && Math.Abs(c.Centro - x) <= AnchoDeBaldosa)
+            .OrderBy(c => Math.Abs(c.Centro - x)).ThenBy(c => c.Marcha).FirstOrDefault();
+
     /// <summary>[H4c] La baldosa de la trampa que acaba de saltar con el grupo en <paramref name="x"/>: la suya o, si esa no
     /// lleva trampa pendiente, la de delante [MEDIDO 2026-10-16: tras un desarme fallido salto al echar a andar con la X
     /// del grupo aun en la baldosa anterior: el heroe de rango 1 va ~180 por delante].</summary>

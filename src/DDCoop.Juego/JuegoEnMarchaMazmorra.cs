@@ -866,6 +866,8 @@ public sealed partial class JuegoEnMarcha
     {
         var reloj = Stopwatch.StartNew();
         int parones = 0, arranques = 0;
+        long marcaRobo = Marca();
+        bool HayBotinNuevo() => Desde(marcaRobo).Any(e => e.Tipo == TipoSuceso.Botin);
         while (reloj.ElapsedMilliseconds < plazoMs)
         {
             var s = Situacion();
@@ -878,6 +880,22 @@ public sealed partial class JuegoEnMarcha
             string zona = ZonaActual(mapa);
             if (zona.StartsWith("roo", StringComparison.Ordinal)) return EsperarSalaAsentada(zona, relato);
             if (!mapa.Pasillos.TryGetValue(zona, out var pasillo)) return $"sin pasillo: zona «{zona}» desconocida";
+
+            // ROBO DE UN CLEPTOMANO [MEDIDO 27-nov-2026, e2e_h4b, seq 32, juegos P y Q]: al pasar junto a una curiosidad sin
+            // abrir, un heroe cleptomano la saquea solo (el registro dice `Loot: ...` sin que nadie la abra; sale un rotulo
+            // sin botones) y la partida pasa su `content` de 7 a 0, pero lo ESCRIBE tarde. Decidido por la partida, el juego
+            // de Ana la leyo aun pendiente y se paro en ella («curiosidad pendiente en coPQ baldosa 4») mientras el de Beto
+            // siguio hasta rooP: desincronizacion. Andando no se abre nada, asi que un botin en el registro (que llega igual a
+            // los dos juegos) es ese robo: la curiosidad mas cercana queda pasada. Lo demas (esperar el rotulo) sigue igual.
+            if (HayBotinNuevo())
+            {
+                marcaRobo = Marca();
+                if (MapaDeMazmorra.CurioDelRobo(mapa.CasillasEnMarcha(zona, OrigenDelPasillo(mapa, zona)), zona, Ops.XDelGrupo() ?? 0, _curiosPasados) is { } robada)
+                {
+                    _curiosPasados.Add(zona + ":" + robada.Marcha);
+                    relato.Add($"robo de un cleptomano en {zona} baldosa {robada.Marcha} (botin en el registro sin abrirla): curiosidad gastada");
+                }
+            }
 
             var v = Ops.Ventana();
             if (v != VentanaDeMazmorra.Ninguna)
@@ -915,7 +933,11 @@ public sealed partial class JuegoEnMarcha
 
             long marca = Marca();
             var (motivo, corte) = AndarCon("right", hasta, marca);
-            if (motivo == "x" && que == "curio" && parada is not null) return $"curiosidad pendiente en {zona} baldosa {parada.Marcha}";
+            if (motivo == "x" && que == "curio" && parada is not null)
+            {
+                if (HayBotinNuevo()) continue;                                  // robada por el camino: se apunta arriba y se sigue
+                return $"curiosidad pendiente en {zona} baldosa {parada.Marcha}";
+            }
             if (motivo == "x" && que == "trampa" && trampa is not null) return $"trampa vista delante en {zona} baldosa {trampa.Marcha}";
             if (motivo == "x" && que == "andar") return $"baldosa {(int)(((Ops.XDelGrupo() ?? 0) + 360.0) / MapaDeMazmorra.AnchoDeBaldosa)} de {zona} (meta de andar)";
             if (motivo == "suceso" && corte is not null)

@@ -137,6 +137,30 @@ public class MazmorraH4cPruebas
     }
 
     [Fact]
+    public void El_robo_de_un_cleptomano_gasta_la_curiosidad_mas_cercana_aunque_la_partida_aun_la_diga_pendiente()
+    {
+        // coPQ entrando por rooQ (la vuelta de e2e_h4b del 27-nov-2026): curiosidad SIN usar en la marcha 4 (`content` 7,
+        // `curio_prop` 0x3072A60D, copiados de la partida de Ana en el punto 33), centro 2880. El grupo se paro al entrar en
+        // la baldosa 4 (X >= 2520) y el registro dijo `Loot:` sin que nadie la abriera.
+        var curio = new CasillaDeMapa(7, 0, 0, 7, 0x3072A60Du, 0, 0, 3);
+        var nada = new CasillaDeMapa(0, 0, 0, 0, 0, 0, 0, 3);
+        var casillas = new[] { nada, nada, nada, nada, curio, nada }.Select((c, k) => new BaldosaEnMarcha(k, c)).ToArray();
+        var ninguna = new HashSet<string>();
+        Assert.True(casillas[4].Casilla.CurioPendiente);                                               // la partida aun la da por pendiente
+        Assert.Equal(4, MapaDeMazmorra.CurioDelRobo(casillas, "coPQ", 2560, ninguna)!.Marcha);
+        Assert.Equal(4, MapaDeMazmorra.CurioDelRobo(casillas, "coPQ", 2620, ninguna)!.Marcha);   // donde se para el andador
+        Assert.Null(MapaDeMazmorra.CurioDelRobo(casillas, "coPQ", 2560, new HashSet<string> { "coPQ:4" }));   // ya pasada
+        Assert.Null(MapaDeMazmorra.CurioDelRobo(casillas, "coPQ", 1100, ninguna));               // a mas de una baldosa: no es esa
+        // Dos curiosidades: la mas cercana al grupo.
+        var dos = new[] { nada, nada, curio, nada, curio, nada }.Select((c, k) => new BaldosaEnMarcha(k, c)).ToArray();
+        Assert.Equal(4, MapaDeMazmorra.CurioDelRobo(dos, "coPQ", 2600, ninguna)!.Marcha);
+        Assert.Equal(2, MapaDeMazmorra.CurioDelRobo(dos, "coPQ", 1500, ninguna)!.Marcha);
+        // Una ya usada (`content` 0) no se roba otra vez.
+        var usada = new CasillaDeMapa(7, 0, 0, 0, 0x3072A60Du, 0, 0, 3);
+        Assert.Null(MapaDeMazmorra.CurioDelRobo(new[] { nada, nada, nada, nada, usada, nada }.Select((c, k) => new BaldosaEnMarcha(k, c)).ToArray(), "coPQ", 2560, ninguna));
+    }
+
+    [Fact]
     public void La_acampada_tiene_sus_raciones_su_descanso_y_cuatro_heroes_junto_al_fuego()
     {
         Assert.Equal([0, 2, 4, 8], InterfazDeMazmorra.XDeRacion.Keys.Order());
