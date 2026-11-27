@@ -73,7 +73,9 @@ internal static class LaboratorioReal
         string log = Path.Combine(raiz, "app.log");
         if (File.Exists(log))
             try { File.Move(log, Path.Combine(raiz, $"app-{DateTime.UtcNow:yyyyMMdd-HHmmss}-cs.log")); } catch { /* lo reusa el juego */ }
-        var proc = ProcesoJuego.Lanzar(exe, raiz, args, userProfile: usuario);
+        // El mismo entorno que el lanzador del cooperativo (y que `lab.py lanzar`): sin el, en este portatil el juego no pasa
+        // del fondo del menu (trampa 42 del laboratorio).
+        var proc = ProcesoJuego.Lanzar(exe, raiz, args, userProfile: usuario, entornoExtra: OpcionesDeLanzamiento.EntornoGrafico);
         var ficha = new Dictionary<string, object>
         {
             ["pid"] = (int)proc.Pid, ["exe"] = exe, ["args"] = args, ["usuario"] = usuario,

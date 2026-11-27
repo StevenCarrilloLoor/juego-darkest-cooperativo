@@ -35,6 +35,21 @@ public sealed record OpcionesDeLanzamiento
     public int PlazoDeVentanaMs { get; init; } = 60000;
     public int PlazoDeMenuMs { get; init; } = 90000;
 
+    /// <summary>Variables de entorno que se ponen SOLO al proceso del juego (ademas de USERPROFILE). Por defecto
+    /// <see cref="EntornoGrafico"/>.</summary>
+    public IReadOnlyDictionary<string, string> Entorno { get; init; } = EntornoGrafico;
+
+    /// <summary>[27-nov-2026] En un portatil con dos graficas cuya pantalla va por la integrada (Intel), el juego usa el
+    /// OpenGL de la integrada y, con la ventana fuera de la pantalla, su hilo principal se queda en `SDL_GL_SwapWindow`:
+    /// no pasa del fondo del menu (`app.log` parado tras `Music`; es el «no llega al menu» de e2e_paquete del 20-oct-2026).
+    /// Con `SHIM_MCCOMPAT=0x800000001` en el entorno del proceso, el atajo de NVIDIA Optimus le da su OpenGL
+    /// (`nvoglv64.dll`) y pinta el menu [MEDIDO en el laboratorio el 27-nov-2026: trampa 42, `lab.ENTORNO_GRAFICA`;
+    /// `..\..\..\Darkest Laboratorio\investigacion\PORT-26437048.md` 4 a]. Lo mismo que pone `lab.py lanzar`. No cambia
+    /// ningun ajuste de Windows ni del controlador. En un PC sin NVIDIA no hace nada [SUPUESTO: es la variable del
+    /// controlador de NVIDIA; sin medir en un PC asi].</summary>
+    public static readonly IReadOnlyDictionary<string, string> EntornoGrafico =
+        new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["SHIM_MCCOMPAT"] = "0x800000001" };
+
     public string Ejecutable => Path.Combine(Raiz, Instalacion.SubEjecutable);
     public string CarpetaPerfil => Path.Combine(Usuario, "Documents", "Darkest", "profile_" + (Ranura - 1));
     public string RutaDelRegistro => Path.Combine(Raiz, "app.log");
@@ -93,7 +108,7 @@ public static class LanzadorCooperativo
         }
 
         var args = o.Argumentos();
-        var proceso = ProcesoJuego.Lanzar(o.Ejecutable, o.Raiz, args, userProfile: o.Usuario);
+        var proceso = ProcesoJuego.Lanzar(o.Ejecutable, o.Raiz, args, userProfile: o.Usuario, entornoExtra: o.Entorno);
         progreso($"lanzado pid={proceso.Pid}");
         Inyector? inyector = null;
         ClienteAgente? agente = null;
