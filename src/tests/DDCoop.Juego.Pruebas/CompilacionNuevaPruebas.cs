@@ -244,10 +244,13 @@ public class CompilacionNuevaPruebas
         var reloj = System.Diagnostics.Stopwatch.StartNew();
         while (!File.Exists(salida) && reloj.ElapsedMilliseconds < 8000) Thread.Sleep(50);
         Assert.True(File.Exists(salida), "el proceso de pega no escribio su salida");
+        // El `move` de cmd deja salida.txt con su nombre nuevo un instante ANTES de cerrar el handle con que lo renombro: leerlo
+        // justo entonces da «being used by another process» [MEDIDO 27-nov-2026 16:27:54: 1 de 6 vueltas de la suite]. Se lee
+        // cuando el proceso de pega ya termino (no le queda nada abierto).
+        Assert.True(p.CierreNormal(8000), "el proceso de pega no termino");
         string[] lineas = File.ReadAllLines(salida);
         Assert.Equal("[0x800000001]", lineas[0].Trim());
         Assert.Equal(usuario, lineas[1].Trim());
-        Assert.True(p.CierreNormal(8000));
         // La variable viene de entornoExtra, no heredada: el proceso de las pruebas no la lleva.
         Assert.NotEqual("0x800000001", Environment.GetEnvironmentVariable("SHIM_MCCOMPAT"));
     }
