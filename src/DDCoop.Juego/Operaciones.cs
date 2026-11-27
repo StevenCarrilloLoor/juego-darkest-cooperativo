@@ -429,35 +429,17 @@ public sealed partial class Operaciones
     public string IrASala(int dx, int dy, int plazoMs = 90000)
     {
         int inicio = Log().Count;
-        // Recien aceptada la entrada, la mazmorra aun se esta pintando y el mapa no se ve [MEDIDO 2026-10-05]:
-        // se sondea un rato ANTES de pulsar tab (tab alterna mapa e inventario; pulsarlo de mas lo esconde).
-        var aqui = EsperarSalaActual(3000);
-        for (int k = 0; k < 2 && aqui == null; k++)
-        {
-            Tecla("tab");
-            aqui = EsperarSalaActual(2000);
-        }
+        // [27-nov-2026] Con la compilacion 26437048 el panel derecho ensena el INVENTARIO al entrar en la mazmorra, no el
+        // mapa [MEDIDO 27-nov-2026 15:44, instancia P con ruinas-entrada: cuatro capturas en 4 s con 0 pixeles de llama;
+        // un `tab` no lo cambio y el segundo si]. Antes se esperaba al mapa y se alternaba con `tab` (pulsarlo de mas lo
+        // esconde): asi fallaba e2e_h3 («no encuentro la sala actual en el mapa»). Ahora, como `darkest.ir_a_sala` del
+        // laboratorio (trampa 24), se pulsa la PESTANA del mapa (si ya se ve, no cambia nada) hasta ver la llama con el
+        // detector de la mazmorra (<see cref="MostrarMapa"/>), que tambien vale mientras la mazmorra aun se pinta.
+        var aqui = MostrarMapa(8000);
         if (aqui == null) throw new FalloNativo("no encuentro la sala actual en el mapa");
         Clic(aqui.Value.X + dx * PasoMapa, aqui.Value.Y + 4 + dy * PasoMapa);
         Thread.Sleep(600);
         return Seguir(inicio, plazoMs);
-    }
-
-    private (int X, int Y)? EsperarSalaActual(int plazoMs)
-    {
-        var reloj = System.Diagnostics.Stopwatch.StartNew();
-        while (true)
-        {
-            var aqui = SalaActual();
-            if (aqui != null)
-            {
-                Thread.Sleep(250);                             // dos lecturas iguales: el mapa ya no se mueve
-                var otra = SalaActual();
-                if (otra != null && otra.Value == aqui.Value) return aqui;
-            }
-            if (reloj.ElapsedMilliseconds > plazoMs) return null;
-            Thread.Sleep(150);
-        }
     }
 
     public string Seguir(int inicio = -1, int plazoMs = 90000)
