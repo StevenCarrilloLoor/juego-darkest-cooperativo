@@ -153,8 +153,17 @@ public class JuegoRealPruebas
             hechos["esc_propio"] = EscHastaMenu(() => i.Ops.Tecla("esc"), i.Ops);
             // 4. Abrir otra vez: el jugador vuelve a pasar.
             Assert.False(agente.Bloquear(false));
+            // [Revision del port, MEDIDO 27-nov-2026 18:07-18:10 con la 26437048] Recien vuelto al menu desde las ranuras (esc),
+            // el menu NO atiende un clic que SI le llega: con el clic a los 0,6 s de ver la plantilla «menu» fallo 2 de 2 (y 4 de
+            // 4 en el port) con los dos eventos del jugador «paso» en la porteria y sus contadores como en octubre (propios 6, del
+            // jugador 18, anulados 6); esperando 1 s, 1 de 1 bien, y 2 s, 3 de 3. Con la 25463639 bastaban los 0,6 s (5 de 5 en
+            // octubre). Es el menu, no la porteria: se le dan 2 s (lo mismo que hay entre el paso 2 y el 3) y se comprueba
+            // aparte que el clic del jugador PASO la porteria.
+            Thread.Sleep(2000);
+            agente.Vistos();
             i.Jugador.Clic(mx, my);
             EnRanuras(i.Ops);
+            Assert.Contains($"boton_abajo:1:{mx},{my}:paso", agente.Vistos());
             hechos["esc_jugador_2"] = EscHastaMenu(() => { i.Jugador.Foco(); i.Jugador.Pulsar("esc"); }, i.Ops);
 
             var entrada = agente.Entrada();
