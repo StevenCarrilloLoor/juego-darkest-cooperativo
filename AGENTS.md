@@ -90,7 +90,7 @@ Lo que CAMBIA por lo medido en el laboratorio y por el entorno:
 | `..\Gestor de Mods DD1\src\DDModManager.Core\` | C# ya probado y reutilizable: codec DSON (`Dson\`), escaner de mods (`Scanning\`), orden de carga (`LoadOrder\`), conflictos, simulacion. NO modificarlo desde aqui; se referencia. |
 | `src\` | Codigo del cooperativo (seccion 4). |
 | `docs\` | Disenos de detalle por componente y diario de decisiones. |
-| `docs\PORT-26437048.md` | Port a la compilacion de Steam 26437048 (27-nov-2026): que cambio (fila nueva de `Compilaciones.cs`, `SHIM_MCCOMPAT`, puesta al dia del ejecutable de la raiz espejo, pestana del mapa al entrar), cada prueba con el juego real con su hora, la entrega `entregas\para-el-amigo-20261127b\` y lo que falta. Leerlo si Steam vuelve a actualizar el juego. |
+| `docs\PORT-26437048.md` | Port a la compilacion de Steam 26437048 (27-nov-2026): que cambio (fila nueva de `Compilaciones.cs`, `SHIM_MCCOMPAT`, puesta al dia del ejecutable y de `svn_revision.txt` de la raiz espejo, pestana del mapa al entrar, robo del cleptomano decidido por el registro), cada prueba con el juego real con su hora, la entrega `entregas\para-el-amigo-20261127c\` (seccion 6) y lo que falta. Leerlo si Steam vuelve a actualizar el juego. |
 
 ## 4. Codigo (`src\DDCoop.sln`, .NET 9, C#)
 
