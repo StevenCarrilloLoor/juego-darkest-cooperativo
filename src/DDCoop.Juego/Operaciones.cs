@@ -435,7 +435,11 @@ public sealed partial class Operaciones
         // esconde): asi fallaba e2e_h3 («no encuentro la sala actual en el mapa»). Ahora, como `darkest.ir_a_sala` del
         // laboratorio (trampa 24), se pulsa la PESTANA del mapa (si ya se ve, no cambia nada) hasta ver la llama con el
         // detector de la mazmorra (<see cref="MostrarMapa"/>), que tambien vale mientras la mazmorra aun se pinta.
-        var aqui = MostrarMapa(8000);
+        // Plazo de 20 s, no 8: recien entrado, el juego tarda en atender la pestana [MEDIDO 27-nov-2026, registros de P: de
+        // `m_IsInputActive=1` al primer `move to area 'cor...` 5-9 s en las 8 idas por aqui que salieron bien; con 8 s,
+        // JuegoRealPruebas.D (dos juegos a la vez) fallo 3 de 5 veces sin que P llegara a andar]. Si el mapa sale antes, no
+        // se espera nada de mas.
+        var aqui = MostrarMapa(20000);
         if (aqui == null) throw new FalloNativo("no encuentro la sala actual en el mapa");
         Clic(aqui.Value.X + dx * PasoMapa, aqui.Value.Y + 4 + dy * PasoMapa);
         Thread.Sleep(600);
