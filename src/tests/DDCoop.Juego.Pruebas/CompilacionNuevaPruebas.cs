@@ -323,6 +323,81 @@ public class CompilacionNuevaPruebas
         Assert.Equal(new[] { "Darkest.exe" }, Directory.GetFiles(Path.GetDirectoryName(exeRaiz)!).Select(Path.GetFileName)); // ni apartado ni temporal
     }
 
+    /// <summary>[Revision del port, MEDIDO por el revisor con una copia viva de PING.EXE] Windows SI deja renombrar el ejecutable
+    /// de un proceso en marcha (solo no deja borrarlo): la prueba de arriba, con un FileStream que no comparte nada, no es como
+    /// el sistema tiene abierto un juego en marcha. Aqui, con un proceso DE VERDAD corriendo desde el ejecutable de la raiz
+    /// (una copia de PING.EXE, ~2 s contra 127.0.0.1): ni se aparta ni se cambia nada, y el error dice que esta en uso.</summary>
+    [Fact]
+    public void ConUnProcesoEnMarchaDesdeLaRaizNoSeApartaNiSeCambiaNada()
+    {
+        string ping = Path.Combine(Environment.SystemDirectory, "PING.EXE");
+        if (!File.Exists(ping)) return;                                              // sin el programa de pega no hay nada que medir
+        var (raiz, juego) = RaizYJuego([1], [2]);
+        string exeRaiz = Path.Combine(raiz, Instalacion.SubEjecutable);
+        File.Copy(ping, exeRaiz, overwrite: true);
+        byte[] original = File.ReadAllBytes(exeRaiz);
+        using var p = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(exeRaiz, "-n 3 127.0.0.1")
+            { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true })!;
+        try
+        {
+            Thread.Sleep(200);
+            Assert.False(p.HasExited, "el proceso de pega acabo antes de medir");
+            var e1 = Assert.ThrowsAny<IOException>(() => Instalacion.RenovarEjecutable(raiz, juego));
+            Assert.Contains("en uso", e1.Message);
+            Assert.ThrowsAny<IOException>(() => Instalacion.RenovarCopia(raiz, juego));
+            Assert.False(p.HasExited, "el proceso de pega acabo a media prueba: la medida no vale");
+            Assert.Equal(original, File.ReadAllBytes(exeRaiz));
+            Assert.Equal(new[] { "Darkest.exe" }, Directory.GetFiles(Path.GetDirectoryName(exeRaiz)!).Select(Path.GetFileName)); // ni apartado ni temporal
+            Assert.Equal("vieja", File.ReadAllText(Path.Combine(raiz, "svn_revision.txt")));
+        }
+        finally
+        {
+            p.StandardOutput.ReadToEnd();
+            p.WaitForExit(15000);                                                    // acaba solo (-n 3); nunca se mata
+        }
+
+        // Ya sin el proceso, la puesta al dia entera si se hace.
+        Assert.True(Instalacion.CopiaVieja(raiz, juego));
+        Assert.Equal(2, Instalacion.RenovarCopia(raiz, juego).Count);
+        Assert.Equal(new byte[] { 2 }, File.ReadAllBytes(exeRaiz));
+    }
+
+    /// <summary>[Revision del port] La puesta al dia ENTERA de una raiz: el ejecutable y los ficheros sueltos que copia
+    /// (`svn_revision.txt` cambio con la actualizacion del 4-nov-2026), lo viejo apartado con el sufijo del ejecutable (o por
+    /// su huella si el ejecutable ya estaba al dia), lo nuevo del juego copiado, y lo que no viene del juego sin tocar.</summary>
+    [Fact]
+    public void LaPuestaAlDiaEnteraLlevaTambienLosFicherosSueltos()
+    {
+        var (raiz, juego) = RaizYJuego([1, 2, 3], [1, 2, 4]);
+        File.WriteAllText(Path.Combine(juego, "nuevo.txt"), "solo en el juego nuevo");
+        File.WriteAllText(Path.Combine(juego, "app.log"), "registro del dueno");          // no se lleva nunca
+        File.WriteAllText(Path.Combine(raiz, "instancia.json"), "de la raiz");             // no es del juego: no se toca
+        string shaViejo = Instalacion.Sha256(Path.Combine(raiz, Instalacion.SubEjecutable));
+        Assert.Equal(new[] { "nuevo.txt", "svn_revision.txt" }, Instalacion.SueltosViejos(raiz, juego));
+        Assert.True(Instalacion.CopiaVieja(raiz, juego));
+
+        var apartados = Instalacion.RenovarCopia(raiz, juego);
+
+        string sufijo = shaViejo[..12];
+        Assert.Equal(new[] { Path.Combine("_windowsnosteam", "win64", "Darkest.exe." + sufijo), "svn_revision.txt." + sufijo }, apartados);
+        Assert.Equal("nueva", File.ReadAllText(Path.Combine(raiz, "svn_revision.txt")));
+        Assert.Equal("vieja", File.ReadAllText(Path.Combine(raiz, "svn_revision.txt." + sufijo)));
+        Assert.Equal("solo en el juego nuevo", File.ReadAllText(Path.Combine(raiz, "nuevo.txt")));
+        Assert.Equal("de la raiz", File.ReadAllText(Path.Combine(raiz, "instancia.json")));
+        Assert.False(File.Exists(Path.Combine(raiz, "app.log")));
+        Assert.Equal("nueva", File.ReadAllText(Path.Combine(juego, "svn_revision.txt")));    // el juego, intacto
+        Assert.False(Instalacion.CopiaVieja(raiz, juego));
+        Assert.Empty(Instalacion.RenovarCopia(raiz, juego));
+        Assert.DoesNotContain(Directory.GetFiles(raiz).Select(Path.GetFileName), n => n!.Contains(".nuevo-", StringComparison.Ordinal));   // ni temporales
+
+        // Solo la version cambia (el ejecutable ya al dia): se aparta por su propia huella.
+        File.WriteAllText(Path.Combine(juego, "svn_revision.txt"), "otra");
+        string shaSvn = Instalacion.Sha256(Path.Combine(raiz, "svn_revision.txt"));
+        Assert.False(Instalacion.EjecutableViejo(raiz, juego));
+        Assert.Equal(new[] { "svn_revision.txt." + shaSvn[..12] }, Instalacion.RenovarCopia(raiz, juego));
+        Assert.Equal("otra", File.ReadAllText(Path.Combine(raiz, "svn_revision.txt")));
+    }
+
     /// <summary>Con los dos ejecutables de verdad (copias en una carpeta temporal; el juego y el laboratorio solo se leen): el
     /// viejo se aparta con el numero de su compilacion, como hizo el laboratorio con sus raices (`Darkest.exe.25463639`).</summary>
     [Fact]

@@ -72,6 +72,56 @@ public class CopiaDelJuegoAlDiaPruebas
         Assert.Single(Apartados(r));
     }
 
+    /// <summary>[Revision del port] La actualizacion del 4-nov-2026 cambio tambien `svn_revision.txt` (el numero de version que
+    /// el juego escribe en sus partidas). La copia puesta al dia tiene que quedar como una hecha de nuevo: los dos nuevos y los
+    /// dos viejos apartados.</summary>
+    [Fact]
+    public void Preparar_pone_al_dia_tambien_svn_revision_y_aparta_el_viejo()
+    {
+        var (r, juego) = PreparadaYActualizada("copia-vieja-svn");
+        File.WriteAllText(Path.Combine(juego, "svn_revision.txt"), "28064");                    // la actualizacion, entera
+        var huellaJuego = PreparacionDelJuegoPruebas.Huella(juego);
+        var p = PreparacionDelJuego.Preparar(r, PreparacionDelJuegoPruebas.Entorno());
+        Assert.True(p.Listo, p.Resumen);
+        var hecho = Assert.Single(p.Hecho, h => h.StartsWith(PreparacionDelJuego.EjecutablePuestoAlDia, StringComparison.Ordinal));
+        Assert.Equal(new byte[] { 1, 2, 3, 4, 5 }, File.ReadAllBytes(r.Ejecutable));
+        Assert.Equal("28064", File.ReadAllText(Path.Combine(r.RaizEspejo, "svn_revision.txt")));
+        var apartado = Assert.Single(Apartados(r));
+        string svnApartado = "svn_revision.txt." + Path.GetFileName(apartado)["Darkest.exe.".Length..];   // mismo sufijo que el exe
+        Assert.Equal("28063", File.ReadAllText(Path.Combine(r.RaizEspejo, svnApartado)));
+        Assert.Contains(svnApartado, hecho);
+        Assert.Equal(huellaJuego, PreparacionDelJuegoPruebas.Huella(juego));
+        Assert.Empty(Instalacion.SueltosViejos(r.RaizEspejo, juego));
+        Assert.False(Instalacion.CopiaVieja(r.RaizEspejo, juego));
+    }
+
+    /// <summary>[Revision del port] El caso de las copias que ya puso al dia la version anterior (solo el ejecutable): el
+    /// programa ya es el nuevo pero `svn_revision.txt` sigue siendo el viejo. Antes nadie lo veia (la copia se daba por al
+    /// dia para siempre); ahora Comprobar lo dice y Preparar lo completa.</summary>
+    [Fact]
+    public void Una_copia_con_el_programa_nuevo_y_svn_revision_viejo_se_ve_y_se_completa()
+    {
+        var (r, juego) = PreparadaYActualizada("copia-svn-sola");
+        File.WriteAllBytes(Path.Combine(juego, Instalacion.SubEjecutable), [1, 2, 3, 4]);       // el programa, igual
+        File.WriteAllText(Path.Combine(juego, "svn_revision.txt"), "28064");                    // solo cambia la version
+        Assert.False(Instalacion.EjecutableViejo(r.RaizEspejo, juego));
+        Assert.Equal(new[] { "svn_revision.txt" }, Instalacion.SueltosViejos(r.RaizEspejo, juego));
+
+        var c = PreparacionDelJuego.Comprobar(r, PreparacionDelJuegoPruebas.Entorno());
+        Assert.Contains(c.Problemas, x => x.Contains("se ha actualizado", StringComparison.Ordinal) && x.Contains("número de versión", StringComparison.Ordinal));
+        Assert.Equal("28063", File.ReadAllText(Path.Combine(r.RaizEspejo, "svn_revision.txt")));   // comprobar no cambia nada
+
+        var p = PreparacionDelJuego.Preparar(r, PreparacionDelJuegoPruebas.Entorno());
+        Assert.True(p.Listo, p.Resumen);
+        Assert.Contains(p.Hecho, h => h.StartsWith(PreparacionDelJuego.EjecutablePuestoAlDia, StringComparison.Ordinal));
+        Assert.Equal("28064", File.ReadAllText(Path.Combine(r.RaizEspejo, "svn_revision.txt")));
+        var viejos = Directory.GetFiles(r.RaizEspejo).Where(f => Path.GetFileName(f).StartsWith("svn_revision.txt.", StringComparison.Ordinal))
+            .Select(f => File.ReadAllText(f)).ToArray();
+        Assert.Equal(new[] { "28063" }, viejos);                                                  // el viejo, apartado
+        Assert.Empty(Apartados(r));                                                               // el programa no se toco
+        Assert.False(Instalacion.CopiaVieja(r.RaizEspejo, juego));
+    }
+
     [Fact]
     public void Tambien_con_el_juego_que_encuentra_Steam()
     {

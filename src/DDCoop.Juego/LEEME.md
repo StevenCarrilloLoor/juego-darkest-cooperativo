@@ -9,9 +9,11 @@
   parches que dicen lo que prometen, bytes de antes contra el ejecutable instalado y el viejo, leidos en solo lectura).
 - `OpcionesDeLanzamiento.Entorno` / `EntornoGrafico`: `SHIM_MCCOMPAT=0x800000001` SOLO en el entorno del proceso del
   juego (trampa 42 del laboratorio: sin ella, en un portatil con la pantalla en la Intel, no pasa del fondo del menu).
-- `Instalacion.EjecutableViejo` / `RenovarEjecutable`: la raiz espejo copia el ejecutable una vez y enlaza los datos; si
-  Steam actualiza el juego, se pone al dia el ejecutable y el viejo se APARTA como `Darkest.exe.<build>` (nunca se borra).
-  Lo usa `PreparacionDelJuego` (App e Instalar.bat). `svn_revision.txt` NO se renueva (decision abierta: docs\PORT-26437048.md).
+- `Instalacion.CopiaVieja` / `RenovarCopia` (con `EjecutableViejo` / `RenovarEjecutable` y `SueltosViejos`): la raiz
+  espejo copia el ejecutable y los ficheros sueltos una vez y enlaza los datos; si Steam actualiza el juego, se ponen al dia
+  el ejecutable y los sueltos que cambiaron (`svn_revision.txt` el 4-nov-2026) y lo viejo se APARTA como `Darkest.exe.<build>`
+  y `svn_revision.txt.<build>` (nunca se borra). Con el juego de esa raiz abierto no toca nada (Windows SI deja renombrar un
+  exe en marcha: se comprueba abriendolo para escribir). Lo usa `PreparacionDelJuego` (App e Instalar.bat).
 
 ## [H4c] Las ordenes de mazmorra que faltaban (2026-10-16) — seccion «H4c» al final
 

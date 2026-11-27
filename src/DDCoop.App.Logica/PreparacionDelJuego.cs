@@ -211,27 +211,30 @@ public static class PreparacionDelJuego
     /// <summary>Con lo que empieza la frase de <see cref="JuegoPreparado.Hecho"/> cuando se ha puesto al dia el ejecutable.</summary>
     public const string EjecutablePuestoAlDia = "Tu Darkest Dungeon se había actualizado";
 
-    /// <summary>[27-nov-2026] La copia de trabajo del juego COPIA el ejecutable una sola vez y ENLAZA los datos: cuando Steam
-    /// actualiza el juego (el 4-nov-2026, a la 26437048), los datos se ven al dia y el ejecutable se queda en la version de
-    /// antes. Si el de la copia no es el de su juego: <see cref="Comprobar"/> lo dice y <see cref="Preparar"/> lo pone al dia
-    /// (<see cref="Instalacion.RenovarEjecutable"/>: el viejo se aparta con otro nombre, no se borra). Sin juego que mirar
-    /// (no se dio carpeta y Steam no lo encuentra) no se compara nada.</summary>
+    /// <summary>[27-nov-2026] La copia de trabajo del juego COPIA el ejecutable y los ficheros sueltos una sola vez y ENLAZA los
+    /// datos: cuando Steam actualiza el juego (el 4-nov-2026, a la 26437048), los datos se ven al dia y el ejecutable y
+    /// `svn_revision.txt` (el numero de version que el juego escribe en sus partidas) se quedan en los de antes. Si algo de la
+    /// copia no es lo de su juego: <see cref="Comprobar"/> lo dice y <see cref="Preparar"/> lo pone al dia
+    /// (<see cref="Instalacion.RenovarCopia"/>: lo viejo se aparta con otro nombre, no se borra). Asi la copia del dueno puesta al
+    /// dia y la del amigo hecha de nuevo quedan iguales. Sin juego que mirar (no se dio carpeta y Steam no lo encuentra) no se
+    /// compara nada.</summary>
     private static void PonerAlDiaElEjecutable(RutasDelJuego r, EntornoDelJuego e, bool preparar, bool instalador, List<string> problemas, List<string> hecho)
     {
         var juego = r.CarpetaJuego.Trim().Length > 0 ? r.CarpetaJuego.Trim() : e.DetectarJuego() ?? "";
         try
         {
-            if (juego.Length == 0 || !Instalacion.EjecutableViejo(r.RaizEspejo, juego)) return;
+            if (juego.Length == 0 || !Instalacion.CopiaVieja(r.RaizEspejo, juego)) return;
             if (!preparar)
             {
-                problemas.Add($"Tu Darkest Dungeon se ha actualizado y la copia de trabajo del juego del cooperativo («{r.RaizEspejo}») tiene todavía el " +
-                              $"programa del juego de antes. La App la pone al día sola al crear o unirse a una partida con el juego real (solo lee tu Darkest Dungeon; el programa viejo se guarda al lado con otro nombre).");
+                problemas.Add($"Tu Darkest Dungeon se ha actualizado y la copia de trabajo del juego del cooperativo («{r.RaizEspejo}») tiene todavía " +
+                              $"ficheros del juego de antes (el programa o su número de versión). La App la pone al día sola al crear o unirse a una partida con el juego real (solo lee tu Darkest Dungeon; lo viejo se guarda al lado con otro nombre).");
                 return;
             }
 
-            var apartado = Instalacion.RenovarEjecutable(r.RaizEspejo, juego);
-            hecho.Add(EjecutablePuestoAlDia + $": la copia de trabajo del juego del cooperativo («{r.RaizEspejo}») tiene ya el programa del juego " +
-                      $"nuevo, sacado de «{juego}» (tu juego no se ha tocado). El de antes se queda al lado como «{apartado}».");
+            var apartados = Instalacion.RenovarCopia(r.RaizEspejo, juego);
+            hecho.Add(EjecutablePuestoAlDia + $": la copia de trabajo del juego del cooperativo («{r.RaizEspejo}») tiene ya los ficheros del juego " +
+                      $"nuevo, sacados de «{juego}» (tu juego no se ha tocado)." +
+                      (apartados.Count > 0 ? " Lo de antes se queda al lado: " + string.Join(", ", apartados.Select(a => "«" + a + "»")) + "." : ""));
         }
         catch (Exception ex) when (ex is FalloNativo or IOException or UnauthorizedAccessException)
         {
