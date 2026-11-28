@@ -211,7 +211,8 @@ public static class PreparacionDelJuego
     /// <summary>Con lo que empieza la frase de <see cref="JuegoPreparado.Hecho"/> cuando se ha puesto al dia el ejecutable.</summary>
     public const string EjecutablePuestoAlDia = "Tu Darkest Dungeon se había actualizado";
 
-    /// <summary>[27-nov-2026] La copia de trabajo del juego COPIA el ejecutable y los ficheros sueltos una sola vez y ENLAZA los
+    /// <summary>[27-nov-2026; 28-nov, tambien las DLL de las carpetas copiadas] La copia de trabajo del juego COPIA el ejecutable, sus
+    /// carpetas (`_windows`, `_windowsnosteam`) y los ficheros sueltos una sola vez y ENLAZA los
     /// datos: cuando Steam actualiza el juego (el 4-nov-2026, a la 26437048), los datos se ven al dia y el ejecutable y
     /// `svn_revision.txt` (el numero de version que el juego escribe en sus partidas) se quedan en los de antes. Si algo de la
     /// copia no es lo de su juego: <see cref="Comprobar"/> lo dice y <see cref="Preparar"/> lo pone al dia
@@ -227,7 +228,7 @@ public static class PreparacionDelJuego
             if (!preparar)
             {
                 problemas.Add($"Tu Darkest Dungeon se ha actualizado y la copia de trabajo del juego del cooperativo («{r.RaizEspejo}») tiene todavía " +
-                              $"ficheros del juego de antes (el programa o su número de versión). La App la pone al día sola al crear o unirse a una partida con el juego real (solo lee tu Darkest Dungeon; lo viejo se guarda al lado con otro nombre).");
+                              $"ficheros del juego de antes (el programa, los ficheros que lo acompañan o su número de versión). La App la pone al día sola al crear o unirse a una partida con el juego real (solo lee tu Darkest Dungeon; lo viejo se guarda al lado con otro nombre).");
                 return;
             }
 

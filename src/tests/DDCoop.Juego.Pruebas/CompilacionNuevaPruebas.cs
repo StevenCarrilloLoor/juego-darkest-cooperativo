@@ -418,4 +418,146 @@ public class CompilacionNuevaPruebas
         }
         finally { try { Directory.Delete(b, true); } catch { /* limpieza de la copia temporal */ } }
     }
+
+    // ---- [28-nov-2026, seguimiento del port] las carpetas que la raiz COPIA enteras (_windows, _windowsnosteam) ----------
+
+    private static void Escribir(string carpeta, string relativa, byte[] bytes)
+    {
+        string f = Path.Combine(carpeta, relativa);
+        Directory.CreateDirectory(Path.GetDirectoryName(f)!);
+        File.WriteAllBytes(f, bytes);
+    }
+
+    private static string ShaDe(byte[] bytes) => Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes)).ToLowerInvariant();
+
+    /// <summary>Rutas relativas, tamanos y contenido de una carpeta (para ver que no se ha tocado).</summary>
+    private static string Contenido(string carpeta) => string.Join("\n",
+        Directory.GetFiles(carpeta, "*", SearchOption.AllDirectories).Order(StringComparer.Ordinal)
+            .Select(f => Path.GetRelativePath(carpeta, f) + "|" + Instalacion.Sha256(f)));
+
+    /// <summary>Enlace de directorio (mklink /J, como la raiz espejo), dentro de la carpeta temporal de la prueba.</summary>
+    private static void Enlazar(string enlace, string objetivo)
+    {
+        var psi = new System.Diagnostics.ProcessStartInfo(Environment.GetEnvironmentVariable("ComSpec") ?? @"C:\Windows\System32\cmd.exe",
+            $"/c mklink /J \"{enlace}\" \"{objetivo}\"") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true };
+        using var p = System.Diagnostics.Process.Start(psi)!;
+        p.StandardOutput.ReadToEnd();
+        p.StandardError.ReadToEnd();
+        p.WaitForExit();
+        Assert.True(p.ExitCode == 0 && Directory.Exists(enlace), "no pude crear el enlace de pega " + enlace);
+    }
+
+    /// <summary>Si Steam cambia una DLL de `_windowsnosteam\win64` (o de `_windows`, que la raiz tambien copia entera) o trae una
+    /// carpeta nueva, la copia del dueno puesta al dia tiene que quedar como la de un amigo hecha de nuevo: se ve, se pone al
+    /// dia apartando lo viejo con su huella (el ejecutable ya estaba al dia) o con el sufijo del ejecutable (si tambien
+    /// cambio), y lo que falta se copia. Lo que la raiz tiene de mas, el registro y el juego no se tocan.</summary>
+    [Fact]
+    public void LasDllDeLasCarpetasCopiadasSeVenYSePonenAlDia()
+    {
+        var (raiz, juego) = RaizYJuego([1, 2, 3], [1, 2, 3]);                       // el ejecutable, igual
+        File.WriteAllText(Path.Combine(raiz, "svn_revision.txt"), "nueva");           // la version, igual
+        string w64 = Path.Combine("_windowsnosteam", "win64");
+        Escribir(juego, Path.Combine(w64, "SDL2.dll"), [9, 9]);                       // mismo tamano, otro contenido
+        Escribir(raiz, Path.Combine(w64, "SDL2.dll"), [8, 8]);
+        Escribir(juego, Path.Combine(w64, "fmod.dll"), [1]);                          // otro tamano
+        Escribir(raiz, Path.Combine(w64, "fmod.dll"), [1, 2]);
+        Escribir(juego, Path.Combine(w64, "fmodstudio.dll"), [4]);                    // igual: no se toca
+        Escribir(raiz, Path.Combine(w64, "fmodstudio.dll"), [4]);
+        Escribir(juego, Path.Combine("_windows", "win32", "tools", "x.dat"), [5]);   // carpeta que la raiz no tiene
+        Escribir(juego, Path.Combine("_windows", "win64", "app.log"), [6]);           // un registro: no es una actualizacion
+        Escribir(raiz, Path.Combine("_windows", "win64", "app.log"), [7]);
+        Escribir(raiz, Path.Combine(w64, "Darkest.exe.25463639"), [0]);              // lo apartado otra vez: no cuenta
+        string antesJuego = Contenido(juego);
+        Assert.False(Instalacion.EjecutableViejo(raiz, juego));
+        Assert.Empty(Instalacion.SueltosViejos(raiz, juego));
+        Assert.True(Instalacion.CopiaVieja(raiz, juego));
+
+        var apartados = Instalacion.RenovarCopia(raiz, juego);
+
+        Assert.Equal(new[] { Path.Combine(w64, "SDL2.dll." + ShaDe([8, 8])[..12]), Path.Combine(w64, "fmod.dll." + ShaDe([1, 2])[..12]) }, apartados);
+        Assert.Equal(new byte[] { 9, 9 }, File.ReadAllBytes(Path.Combine(raiz, w64, "SDL2.dll")));
+        Assert.Equal(new byte[] { 8, 8 }, File.ReadAllBytes(Path.Combine(raiz, apartados[0])));
+        Assert.Equal(new byte[] { 1 }, File.ReadAllBytes(Path.Combine(raiz, w64, "fmod.dll")));
+        Assert.Equal(new byte[] { 1, 2 }, File.ReadAllBytes(Path.Combine(raiz, apartados[1])));
+        Assert.Equal(new byte[] { 5 }, File.ReadAllBytes(Path.Combine(raiz, "_windows", "win32", "tools", "x.dat")));
+        Assert.Equal(new byte[] { 7 }, File.ReadAllBytes(Path.Combine(raiz, "_windows", "win64", "app.log")));
+        Assert.Equal(new byte[] { 0 }, File.ReadAllBytes(Path.Combine(raiz, w64, "Darkest.exe.25463639")));
+        Assert.Equal(new byte[] { 1, 2, 3 }, File.ReadAllBytes(Path.Combine(raiz, Instalacion.SubEjecutable)));
+        Assert.Equal(antesJuego, Contenido(juego));                                   // el juego, intacto
+        Assert.False(Instalacion.CopiaVieja(raiz, juego));
+        Assert.Empty(Instalacion.RenovarCopia(raiz, juego));
+        Assert.DoesNotContain(Directory.GetFiles(raiz, "*", SearchOption.AllDirectories), f => f.Contains(".nuevo-", StringComparison.Ordinal));
+
+        // Otra actualizacion con el ejecutable Y una DLL: la DLL vieja lleva el sufijo del ejecutable viejo.
+        Escribir(juego, Instalacion.SubEjecutable, [1, 2, 4]);
+        Escribir(juego, Path.Combine(w64, "SDL2.dll"), [3, 3, 3]);
+        string sufijo = ShaDe([1, 2, 3])[..12];
+        Assert.Equal(new[] { Path.Combine(w64, "Darkest.exe." + sufijo), Path.Combine(w64, "SDL2.dll." + sufijo) }, Instalacion.RenovarCopia(raiz, juego));
+        Assert.Equal(new byte[] { 3, 3, 3 }, File.ReadAllBytes(Path.Combine(raiz, w64, "SDL2.dll")));
+        Assert.Equal(new byte[] { 9, 9 }, File.ReadAllBytes(Path.Combine(raiz, w64, "SDL2.dll." + sufijo)));
+        Assert.False(Instalacion.CopiaVieja(raiz, juego));
+    }
+
+    /// <summary>La raiz espejo esta llena de enlaces al juego REAL: la puesta al dia de las carpetas copiadas no entra en un
+    /// enlace (ni del juego ni de la raiz: detras de uno de la raiz podria estar el juego del dueno) y no mira nada fuera de
+    /// `_windows` y `_windowsnosteam` (las carpetas de datos van por enlace y no se copian).</summary>
+    [Fact]
+    public void LaPuestaAlDiaDeLasCarpetasCopiadasNoEntraEnEnlacesNiSaleDeEllas()
+    {
+        var (raiz, juego) = RaizYJuego([1, 2, 3], [1, 2, 3]);
+        File.WriteAllText(Path.Combine(raiz, "svn_revision.txt"), "nueva");
+        string b = Path.GetDirectoryName(raiz)!;
+        string w64 = Path.Combine("_windowsnosteam", "win64");
+        Escribir(juego, Path.Combine(w64, "SDL2.dll"), [2]);                          // lo unico que hay que poner al dia
+        Escribir(raiz, Path.Combine(w64, "SDL2.dll"), [1]);
+        // (a) Un enlace DENTRO del juego, a una carpeta de fuera: no se sigue ni se lleva.
+        Escribir(b, Path.Combine("otra", "fuera.dll"), [3]);
+        // (b) En la raiz, `_windowsnosteam\win32` es un enlace a otra carpeta (como si fuera el juego): no se toca nada detras.
+        Escribir(juego, Path.Combine("_windowsnosteam", "win32", "fmod.dll"), [6]);
+        Escribir(b, Path.Combine("ajena", "fmod.dll"), [5]);
+        // (c) Fuera de las carpetas copiadas (una carpeta de datos con otra cosa en la raiz): no se mira.
+        Escribir(juego, Path.Combine("heroes", "h.txt"), [7]);
+        Escribir(raiz, Path.Combine("heroes", "h.txt"), [8]);
+        string enlaceJuego = Path.Combine(juego, "_windows", "enlace"), enlaceRaiz = Path.Combine(raiz, "_windowsnosteam", "win32");
+        Directory.CreateDirectory(Path.Combine(juego, "_windows"));
+        Enlazar(enlaceJuego, Path.Combine(b, "otra"));
+        Enlazar(enlaceRaiz, Path.Combine(b, "ajena"));
+        try
+        {
+            string antesOtra = Contenido(Path.Combine(b, "otra")), antesAjena = Contenido(Path.Combine(b, "ajena"));
+            Assert.True(Instalacion.CopiaVieja(raiz, juego));
+
+            var apartados = Instalacion.RenovarCopia(raiz, juego);
+
+            Assert.Equal(new[] { Path.Combine(w64, "SDL2.dll." + ShaDe([1])[..12]) }, apartados);
+            Assert.Equal(new byte[] { 2 }, File.ReadAllBytes(Path.Combine(raiz, w64, "SDL2.dll")));
+            Assert.False(Directory.Exists(Path.Combine(raiz, "_windows", "enlace")));    // (a)
+            Assert.Equal(antesOtra, Contenido(Path.Combine(b, "otra")));
+            Assert.Equal(antesAjena, Contenido(Path.Combine(b, "ajena")));                // (b)
+            Assert.Equal(new byte[] { 8 }, File.ReadAllBytes(Path.Combine(raiz, "heroes", "h.txt")));   // (c)
+            Assert.False(Instalacion.CopiaVieja(raiz, juego));
+        }
+        finally
+        {
+            // Se quitan los enlaces (sin recursion: solo el enlace) para que nadie atraviese la carpeta temporal despues.
+            foreach (string e in new[] { enlaceJuego, enlaceRaiz }) try { Directory.Delete(e); } catch { /* se queda en %TEMP% */ }
+        }
+    }
+
+    /// <summary>Con el juego de la raiz abierto sus DLL estan cargadas: si alguna de las que hay que cambiar esta en uso, no se
+    /// toca NADA (tampoco el ejecutable, aunque este si se pudiera), para no dejar la copia a medias.</summary>
+    [Fact]
+    public void ConUnaDllDeLaCopiaEnUsoNoSeCambiaNada()
+    {
+        var (raiz, juego) = RaizYJuego([1, 2, 3], [1, 2, 4]);                        // el ejecutable tambien cambio
+        string dll = Path.Combine(raiz, "_windowsnosteam", "win64", "SDL2.dll");
+        Escribir(juego, Path.Combine("_windowsnosteam", "win64", "SDL2.dll"), [2]);
+        Escribir(raiz, Path.Combine("_windowsnosteam", "win64", "SDL2.dll"), [1]);
+        string antes = Contenido(raiz);
+        using (new FileStream(dll, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete))   // como una DLL cargada
+            Assert.ThrowsAny<IOException>(() => Instalacion.RenovarCopia(raiz, juego));
+        Assert.Equal(antes, Contenido(raiz));                                          // ni apartado, ni temporal, ni el exe
+        Assert.Equal(3, Instalacion.RenovarCopia(raiz, juego).Count);                  // ya sin usar: exe, svn_revision y la DLL
+        Assert.Equal(new byte[] { 2 }, File.ReadAllBytes(dll));
+    }
 }

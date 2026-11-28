@@ -122,6 +122,41 @@ public class CopiaDelJuegoAlDiaPruebas
         Assert.False(Instalacion.CopiaVieja(r.RaizEspejo, juego));
     }
 
+    /// <summary>[28-nov-2026, seguimiento del port] La promesa de arriba tambien con las DLL: la copia COPIA enteras `_windows` y
+    /// `_windowsnosteam` (con `SDL2.dll` y `fmod*.dll`). Si Steam cambia una DLL o trae una nueva, Comprobar lo dice sin tocar
+    /// nada, y tras Preparar la copia del dueno tiene en esas carpetas lo mismo que una hecha de nuevo desde su juego (lo viejo,
+    /// apartado al lado).</summary>
+    [Fact]
+    public void Preparar_deja_las_dll_como_en_una_copia_hecha_de_nuevo()
+    {
+        var b = Temporal.Nueva("copia-vieja-dll");
+        var juego = PreparacionDelJuegoPruebas.JuegoDePega(Path.Combine(b, "DarkestDungeon"));
+        var w64 = Path.Combine(juego, "_windowsnosteam", "win64");
+        File.WriteAllBytes(Path.Combine(w64, "SDL2.dll"), [1]);
+        var (plantillas, agente) = PreparacionDelJuegoPruebas.PiezasDelCooperativo(b);
+        var r = Rutas(b, juego, plantillas, agente);
+        Assert.True(PreparacionDelJuego.Preparar(r, PreparacionDelJuegoPruebas.Entorno()).Listo);
+        File.WriteAllBytes(Path.Combine(w64, "SDL2.dll"), [2, 2]);                               // la actualizacion: solo DLL
+        File.WriteAllBytes(Path.Combine(w64, "fmod.dll"), [3]);
+        var antes = PreparacionDelJuegoPruebas.Huella(r.RaizEspejo);
+
+        var c = PreparacionDelJuego.Comprobar(r, PreparacionDelJuegoPruebas.Entorno());
+        Assert.Contains(c.Problemas, x => x.Contains("se ha actualizado", StringComparison.Ordinal));
+        Assert.Equal(antes, PreparacionDelJuegoPruebas.Huella(r.RaizEspejo));                   // comprobar no cambia nada
+
+        var p = PreparacionDelJuego.Preparar(r, PreparacionDelJuegoPruebas.Entorno());
+        Assert.True(p.Listo, p.Resumen);
+        Assert.Contains(p.Hecho, h => h.StartsWith(PreparacionDelJuego.EjecutablePuestoAlDia, StringComparison.Ordinal));
+        var nueva = r with { RaizEspejo = Path.Combine(b, "datos", "juego", "raiz-espejo-nueva") };
+        Assert.True(PreparacionDelJuego.Preparar(nueva, PreparacionDelJuegoPruebas.Entorno()).Listo);
+        foreach (var carpeta in Instalacion.CarpetasACopiar)
+            foreach (var f in Directory.GetFiles(Path.Combine(nueva.RaizEspejo, carpeta), "*", SearchOption.AllDirectories))
+                Assert.Equal(File.ReadAllBytes(f), File.ReadAllBytes(Path.Combine(r.RaizEspejo, Path.GetRelativePath(nueva.RaizEspejo, f))));
+        Assert.Equal(new byte[] { 1 }, File.ReadAllBytes(Assert.Single(Directory.GetFiles(Path.GetDirectoryName(r.Ejecutable)!),
+            f => Path.GetFileName(f).StartsWith("SDL2.dll.", StringComparison.Ordinal))));                    // el viejo, al lado
+        Assert.False(Instalacion.CopiaVieja(r.RaizEspejo, juego));
+    }
+
     [Fact]
     public void Tambien_con_el_juego_que_encuentra_Steam()
     {

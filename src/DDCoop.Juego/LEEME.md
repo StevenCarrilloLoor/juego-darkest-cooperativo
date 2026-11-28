@@ -9,11 +9,17 @@
   parches que dicen lo que prometen, bytes de antes contra el ejecutable instalado y el viejo, leidos en solo lectura).
 - `OpcionesDeLanzamiento.Entorno` / `EntornoGrafico`: `SHIM_MCCOMPAT=0x800000001` SOLO en el entorno del proceso del
   juego (trampa 42 del laboratorio: sin ella, en un portatil con la pantalla en la Intel, no pasa del fondo del menu).
-- `Instalacion.CopiaVieja` / `RenovarCopia` (con `EjecutableViejo` / `RenovarEjecutable` y `SueltosViejos`): la raiz
-  espejo copia el ejecutable y los ficheros sueltos una vez y enlaza los datos; si Steam actualiza el juego, se ponen al dia
-  el ejecutable y los sueltos que cambiaron (`svn_revision.txt` el 4-nov-2026) y lo viejo se APARTA como `Darkest.exe.<build>`
-  y `svn_revision.txt.<build>` (nunca se borra). Con el juego de esa raiz abierto no toca nada (Windows SI deja renombrar un
-  exe en marcha: se comprueba abriendolo para escribir). Lo usa `PreparacionDelJuego` (App e Instalar.bat).
+- `Instalacion.CopiaVieja` / `RenovarCopia` (con `EjecutableViejo` / `RenovarEjecutable`, `SueltosViejos` y, desde el
+  28-nov-2026, `CopiadosViejos`): la raiz espejo copia el ejecutable, las carpetas `_windows` y `_windowsnosteam` (con sus DLL)
+  y los ficheros sueltos una vez y enlaza los datos; si Steam actualiza el juego, se ponen al dia el ejecutable, los sueltos
+  (`svn_revision.txt` el 4-nov-2026) y cualquier fichero de esas dos carpetas que cambio o falta (sin entrar en enlaces ni
+  salir de ellas; los `app.log*` no cuentan), y lo viejo se APARTA como `Darkest.exe.<build>`, `svn_revision.txt.<build>` o
+  `SDL2.dll.<build>` (con `.<12 del SHA-256>` si el ejecutable ya estaba al dia; nunca se borra). Con el juego de esa raiz
+  abierto (el exe o alguno de los que hay que cambiar sin poder abrirse para escribir) no toca nada (Windows SI deja renombrar
+  un exe en marcha: se comprueba abriendolo para escribir). Lo usa `PreparacionDelJuego` (App e Instalar.bat). OJO (MEDIDO
+  28-nov-2026): las raices A, P, Q y F del laboratorio tienen aun de la 25463639 los otros tres `Darkest.exe` (los de
+  `_windows\win32`, `_windows\win64` y `_windowsnosteam\win32`, que el cooperativo no lanza): la primera vez que una App o un
+  `Instalar.bat` prepare una de ellas, los pondra al dia y apartara los viejos.
 
 ## [H4c] Las ordenes de mazmorra que faltaban (2026-10-16) — seccion «H4c» al final
 

@@ -210,36 +210,85 @@ public sealed partial class Instalacion
         return viejos;
     }
 
-    /// <summary>¿Hay algo de la raiz espejo que poner al dia? (<see cref="EjecutableViejo"/> o <see cref="SueltosViejos"/>).</summary>
-    public static bool CopiaVieja(string raiz, string rutaJuego) => EjecutableViejo(raiz, rutaJuego) || SueltosViejos(raiz, rutaJuego).Count > 0;
+    /// <summary>
+    /// [28-nov-2026, seguimiento del port] Ficheros de las carpetas que <see cref="CrearRaizEspejo"/> COPIA ENTERAS
+    /// (<see cref="CarpetasACopiar"/>: `_windows` y `_windowsnosteam`, con las DLL que carga el juego, como `SDL2.dll` y
+    /// `fmod*.dll`) que en la raiz espejo `raiz` faltan o son distintos, como rutas relativas a la raiz y en orden. El ejecutable
+    /// sin Steam (<see cref="SubEjecutable"/>) no entra: lo lleva <see cref="EjecutableViejo"/>. Si Steam cambiara una DLL, una
+    /// copia puesta al dia solo en el ejecutable y una hecha de nuevo no quedarian iguales. Solo lee; recorre SOLO esas carpetas
+    /// (nada mas de la raiz ni del juego), no entra en enlaces (ni del juego ni de la raiz: lo que haya detras de un enlace de
+    /// la raiz no se mira ni se toca) y deja fuera, como en la raiz, los `app.log*` y `respaldo-*` (un registro que cambia no es
+    /// una actualizacion). Lo que la raiz tenga de mas (lo apartado, p. ej. `Darkest.exe.25463639`) no cuenta.
+    /// </summary>
+    public static IReadOnlyList<string> CopiadosViejos(string raiz, string rutaJuego)
+    {
+        var viejos = new List<string>();
+        if (!Directory.Exists(raiz) || !Directory.Exists(rutaJuego)) return viejos;
+        foreach (string carpeta in CarpetasACopiar) CopiadosViejos(raiz, rutaJuego, carpeta, viejos);
+        return viejos;
+    }
+
+    private static void CopiadosViejos(string raiz, string rutaJuego, string relativa, List<string> viejos)
+    {
+        var enJuego = new DirectoryInfo(Path.Combine(rutaJuego, relativa));
+        if (!enJuego.Exists || EsEnlace(enJuego)) return;
+        var enRaiz = new DirectoryInfo(Path.Combine(raiz, relativa));
+        if (File.Exists(enRaiz.FullName) || (enRaiz.Exists && EsEnlace(enRaiz))) return;   // un fichero o un enlace: no se sigue
+        foreach (FileSystemInfo e in enJuego.EnumerateFileSystemInfos().OrderBy(e => e.Name, StringComparer.Ordinal))
+        {
+            if (!SeLleva(e.Name) || EsEnlace(e)) continue;
+            string r = Path.Combine(relativa, e.Name);
+            if (e is DirectoryInfo) { CopiadosViejos(raiz, rutaJuego, r, viejos); continue; }
+            if (string.Equals(r, SubEjecutable, StringComparison.OrdinalIgnoreCase)) continue;
+            var copia = new FileInfo(Path.Combine(raiz, r));
+            if (Directory.Exists(copia.FullName) || (copia.Exists && EsEnlace(copia))) continue;  // no es un fichero nuestro: no se toca
+            if (!copia.Exists || Distinto(copia.FullName, e.FullName)) viejos.Add(r);
+        }
+    }
+
+    private static bool EsEnlace(FileSystemInfo i) => (i.Attributes & FileAttributes.ReparsePoint) != 0;
+
+    private static bool Distinto(string a, string b) =>
+        new FileInfo(a).Length != new FileInfo(b).Length || !string.Equals(Sha256(a), Sha256(b), StringComparison.Ordinal);
+
+    /// <summary>¿Hay algo de la raiz espejo que poner al dia? (<see cref="EjecutableViejo"/>, <see cref="SueltosViejos"/> o
+    /// <see cref="CopiadosViejos"/>).</summary>
+    public static bool CopiaVieja(string raiz, string rutaJuego) =>
+        EjecutableViejo(raiz, rutaJuego) || SueltosViejos(raiz, rutaJuego).Count > 0 || CopiadosViejos(raiz, rutaJuego).Count > 0;
 
     /// <summary>
     /// [27-nov-2026, revision del port] Pone al dia TODO lo que la raiz espejo copia del juego: el ejecutable
-    /// (<see cref="RenovarEjecutable"/>) si es distinto, y los ficheros sueltos de <see cref="SueltosViejos"/>. Lo de antes no se
-    /// borra: se APARTA en su misma carpeta con el mismo sufijo que el ejecutable (p. ej. `svn_revision.txt.25463639`) o, si el
-    /// ejecutable ya estaba al dia, con los 12 primeros de su SHA-256. El juego solo se lee. Devuelve lo apartado (rutas
-    /// relativas a la raiz).
+    /// (<see cref="RenovarEjecutable"/>) si es distinto, los ficheros sueltos de <see cref="SueltosViejos"/> y [28-nov-2026] los de
+    /// las carpetas copiadas de <see cref="CopiadosViejos"/>. Lo de antes no se borra: se APARTA en su misma carpeta con el mismo
+    /// sufijo que el ejecutable (p. ej. `svn_revision.txt.25463639`) o, si el ejecutable ya estaba al dia, con los 12 primeros de
+    /// su SHA-256; lo que falta se copia. El juego solo se lee. Si el ejecutable o alguno de los ficheros que se van a cambiar
+    /// esta en uso (su juego abierto), no se toca nada. Devuelve lo apartado (rutas relativas a la raiz).
     /// </summary>
     public static IReadOnlyList<string> RenovarCopia(string raiz, string rutaJuego)
     {
         var apartados = new List<string>();
         string? sufijo = null;
+        var cambiar = SueltosViejos(raiz, rutaJuego).Concat(CopiadosViejos(raiz, rutaJuego)).ToList();
+
+        // Con su juego abierto, nada: ni el ejecutable ni ninguno de los que se van a cambiar (una DLL cargada) se abre para
+        // escribir. Se mira TODO antes de tocar nada, para no dejar la copia a medias.
+        if (File.Exists(Path.Combine(raiz, SubEjecutable))) NoEstaEnMarcha(Path.Combine(raiz, SubEjecutable));
+        foreach (string r in cambiar)
+            if (File.Exists(Path.Combine(raiz, r))) NoEstaEnMarcha(Path.Combine(raiz, r));
+
         if (EjecutableViejo(raiz, rutaJuego))
         {
             string exe = RenovarEjecutable(raiz, rutaJuego);
             apartados.Add(Path.Combine(Path.GetDirectoryName(SubEjecutable)!, exe));
             sufijo = exe["Darkest.exe.".Length..];
         }
-        else if (File.Exists(Path.Combine(raiz, SubEjecutable)))
-        {
-            NoEstaEnMarcha(Path.Combine(raiz, SubEjecutable));                               // con su juego abierto, nada
-        }
 
-        foreach (string nombre in SueltosViejos(raiz, rutaJuego))
+        foreach (string nombre in cambiar)
         {
             string enRaiz = Path.Combine(raiz, nombre), enJuego = Path.Combine(rutaJuego, nombre);
             if (!File.Exists(enRaiz))
             {
+                Directory.CreateDirectory(Path.GetDirectoryName(enRaiz)!);                  // carpeta nueva del juego: se crea
                 File.Copy(enJuego, enRaiz, overwrite: false);                               // nuevo en el juego: se copia
                 continue;
             }
@@ -269,7 +318,7 @@ public sealed partial class Instalacion
                 throw;
             }
 
-            apartados.Add(Path.GetFileName(apartado));
+            apartados.Add(Path.Combine(Path.GetDirectoryName(nombre) ?? "", Path.GetFileName(apartado)));
         }
 
         return apartados;
