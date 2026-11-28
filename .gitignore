@@ -23,6 +23,9 @@ herramientas/**/agente-compilado/
 herramientas/paquete-amigo/compilado/
 herramientas/e2e_h2/verificacion-v2-20261005/
 herramientas/preparar-amigo/instalar-por-canal-*.ps1
+herramientas/preparar-amigo/desplegar-por-canal-*.ps1
+herramientas/preparar-amigo/esperar-y-desplegar-*.sh
+herramientas/preparar-amigo/desplegar-cooperativo-*.log
 herramientas/probar/sesiones/
 **/capturas/
 src/tests/**/evidencia/
