@@ -819,4 +819,4 @@ Y el recorte de alcance que **no** cuesta nada tirar después: **empieza por "cu
 **Proyecto y trabajo de análisis**
 - `%USERPROFILE%\Desktop\TRABAJOS GENERATIVOS\Juegos\Darkest Dungeon\Cooperativo DD1\` — raíz del proyecto
 - `%USERPROFILE%\Desktop\TRABAJOS GENERATIVOS\Juegos\Darkest Dungeon\Cooperativo DD1\HALLAZGOS.md` — **contiene errores corregidos en §2.2 y §2.3 de este documento**: `rng_seed` sí existe en `persist.progression.json` y `persist.town_event.json`; la búsqueda anterior se hizo en `Documents\Darkest\profile_*`, que está vacío
-- `%USERPROFILE%\AppData\Local\Temp\claude\C--Users-steve-Desktop-TRABAJOS-GENERATIVOS\2cd6e3b3-6bc9-4b14-8925-198d7485474a\scratchpad\` — scripts de análisis (`ddbin\q_*.py`, `pe.py`, `extract.py`), cadenas extraídas (`dd_strings.txt`, 74.548 entradas)
+- `%USERPROFILE%\AppData\Local\Temp\claude\C--Users-<usuario>-Desktop-TRABAJOS-GENERATIVOS\2cd6e3b3-6bc9-4b14-8925-198d7485474a\scratchpad\` — scripts de análisis (`ddbin\q_*.py`, `pe.py`, `extract.py`), cadenas extraídas (`dd_strings.txt`, 74.548 entradas)

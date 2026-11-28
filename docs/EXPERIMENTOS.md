@@ -60,7 +60,7 @@ abierto (0 instancias, partidas reales intactas). Para retomar:
   `ARQUITECTURA-v2.md`).
 - `src\DDCoop.Juego` (porte a C# del control del juego): 18 de 18 pruebas SIN juego; las pruebas CON juego
   (porteria, azar, espejo) estaban empezando: sin terminar.
-Los scripts de los flujos estan en `%USERPROFILE%\.claude\projects\C--Users-steve-Desktop-TRABAJOS-GENERATIVOS-Juegos-Darkest-Dungeon-Darkest-Laboratorio\df1878b3-78fb-4d25-a523-de1be44e1675\workflows\scripts\`.
+Los scripts de los flujos estan en `%USERPROFILE%\.claude\projects\C--Users-<usuario>-Desktop-TRABAJOS-GENERATIVOS-Juegos-Darkest-Dungeon-Darkest-Laboratorio\df1878b3-78fb-4d25-a523-de1be44e1675\workflows\scripts\`.
 
 Pendientes sin empezar: E5 (estado "en expedicion" nativo), E6 (aplicador de acciones de red en campana: lo mira
 la ingenieria inversa del laboratorio), E7 (escribir el oro en memoria y verlo en pantalla), E8, E9, E10

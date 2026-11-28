@@ -562,4 +562,4 @@ Los puntos 0 a 6 producen algo jugable-de-mentira que ya demuestra el reparto de
 - `%USERPROFILE%\Desktop\TRABAJOS GENERATIVOS\Juegos\Darkest Dungeon\Gestor de Mods DD1\src\DDModManager.Core\LoadOrder\LoadOrderService.cs`, `SaveSyncService.cs` — huella de contenido y orden de carga
 - `C:\Program Files (x86)\Steam\userdata\<cuenta de Steam>\262060\remote\profile_0\` — saves vivos (`Documents\Darkest\profile_*` está vacío)
 - `D:\SteamLibrary\steamapps\common\DarkestDungeon\_windows\win64\Darkest.exe` — objetivo, ImageBase nominal `0x140000000`
-- `%USERPROFILE%\AppData\Local\Temp\claude\C--Users-steve-Desktop-TRABAJOS-GENERATIVOS\2cd6e3b3-6bc9-4b14-8925-198d7485474a\scratchpad\` — scripts de análisis (`ddbin\q_*.py`, `fx.py`, `fy.py`)
+- `%USERPROFILE%\AppData\Local\Temp\claude\C--Users-<usuario>-Desktop-TRABAJOS-GENERATIVOS\2cd6e3b3-6bc9-4b14-8925-198d7485474a\scratchpad\` — scripts de análisis (`ddbin\q_*.py`, `fx.py`, `fy.py`)
