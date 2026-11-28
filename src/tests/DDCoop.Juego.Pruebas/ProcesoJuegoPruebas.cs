@@ -26,7 +26,8 @@ public class ProcesoJuegoPruebas
             "> \"%~dp0salida.tmp\" echo %USERPROFILE%\r\n" +
             "ping -n 2 127.0.0.1 >nul\r\n" +
             ">> \"%~dp0salida.tmp\" echo %CD%\r\n" +
-            "move /y \"%~dp0salida.tmp\" \"%~dp0salida.txt\" >nul\r\n");
+            "move /y \"%~dp0salida.tmp\" \"%~dp0salida.txt\" >nul\r\n" +
+            "ping -n 2 127.0.0.1 >nul 2>>\"%~dp0salida.txt\"\r\n");
         string cmd = Environment.GetEnvironmentVariable("ComSpec") ?? @"C:\Windows\System32\cmd.exe";
         try
         {
@@ -38,12 +39,17 @@ public class ProcesoJuegoPruebas
             while (!File.Exists(salida) && reloj.ElapsedMilliseconds < 8000) Thread.Sleep(50);
             Assert.True(File.Exists(salida), "el proceso no escribio su salida: no se aplico cwd o no arranco");
 
+            // [28-nov-2026] Se lee cuando el proceso de pega ya termino, como CompilacionNuevaPruebas (e343dcb): el `move` de cmd
+            // deja salida.txt con su nombre nuevo un instante ANTES de soltar el handle con que lo renombro [MEDIDO 28-nov-2026
+            // 18:31: 242 de 1000 lecturas «being used by another process» sondeando sin pausa]. El `ping` final del guion tiene
+            // salida.txt abierto para escribir 1 s mas: ensancha esa ventana para que, si se vuelve a leer antes de que acabe el
+            // proceso, la prueba falle SIEMPRE en vez de a veces (como la pausa del 20-oct).
+            Assert.True(p.CierreNormal(8000), "el proceso de pega no termino");
+            Assert.False(p.Vive);
             string[] lineas = File.ReadAllLines(salida);
             Assert.True(lineas.Length >= 2, $"salida.txt incompleta ({lineas.Length} lineas): se leyo antes de acabar");
             Assert.Equal(usuario, lineas[0].Trim());          // %USERPROFILE% = el que pasamos
             Assert.Equal(raiz.TrimEnd('\\'), lineas[1].Trim()); // %CD% = el directorio de trabajo
-            Assert.True(p.CierreNormal(8000), "el proceso de pega no termino");
-            Assert.False(p.Vive);
         }
         finally { try { Directory.Delete(raiz, true); Directory.Delete(usuario, true); } catch { /* limpieza */ } }
     }
