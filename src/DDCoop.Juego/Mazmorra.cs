@@ -146,6 +146,16 @@ public sealed record PasilloDeMapa(string Id, string De, string A, IReadOnlyList
     public int NCasillas => Casillas.Count;
 }
 
+/// <summary>[28-nov-2026] Lo que el andador tiene a mano cuando el registro dice un botin sin que nadie abra nada (el robo de
+/// un cleptomano), para <see cref="MapaDeMazmorra.CurioRobada"/>. <paramref name="Rastro"/> son los sucesos de mazmorra del
+/// registro en orden (llegan IGUALES y en el mismo orden a los dos juegos) y <paramref name="PrimeroNuevo"/> el indice del
+/// primero que aun no se habia mirado. <paramref name="AlEmpezar"/> son las baldosas del pasillo en orden de marcha segun la
+/// partida leida AL EMPEZAR a andar (la barrera la igualo en los dos juegos). <paramref name="Ahora"/> (la partida leida
+/// ahora: cada juego la escribe a su ritmo) y <paramref name="X"/> (la X del grupo ahora) dependen del momento en que cada
+/// juego mira: la decision no debe salir de ellas.</summary>
+public sealed record LoQueVeElAndador(IReadOnlyList<Suceso> Rastro, int PrimeroNuevo, string Pasillo,
+    IReadOnlyList<BaldosaEnMarcha> AlEmpezar, IReadOnlyList<BaldosaEnMarcha> Ahora, double X, IReadOnlySet<string> Pasadas);
+
 /// <summary>Una baldosa de pasillo en el ORDEN DE MARCHA (el que escribe el registro en `Moved onto areatile N`):
 /// si se entra por el extremo <c>A</c> el juego numera el pasillo al reves.</summary>
 public sealed record BaldosaEnMarcha(int Marcha, CasillaDeMapa Casilla)
@@ -300,11 +310,59 @@ public sealed class MapaDeMazmorra
     /// pendiente (y no pasada) mas cercana, a menos de una baldosa. [MEDIDO 27-nov-2026, e2e_h4b, juegos P y Q: al volver
     /// de rooQ a rooP por coPQ el registro dice `Loot: ...` sin que nadie abra la curiosidad de la marcha 4, sale un rotulo
     /// sin botones y la partida pasa su `content` de 7 a 0, pero ESCRIBE eso tarde (hasta ~6 s despues): quien decide por
-    /// la partida la sigue viendo pendiente un rato.] <paramref name="pasadas"/> = claves «pasillo:marcha».</summary>
+    /// la partida la sigue viendo pendiente un rato.] <paramref name="pasadas"/> = claves «pasillo:marcha». [28-nov-2026] El
+    /// andador ya no la usa: decide <see cref="CurioRobada"/> (esta, con la partida y la X del momento, podia dar una curiosidad
+    /// distinta en cada juego). Se deja con su prueba de entonces.</summary>
     public static BaldosaEnMarcha? CurioDelRobo(IReadOnlyList<BaldosaEnMarcha> casillas, string pasillo, double x,
         IReadOnlySet<string> pasadas) =>
         casillas.Where(c => c.Casilla.CurioPendiente && !pasadas.Contains(pasillo + ":" + c.Marcha) && Math.Abs(c.Centro - x) <= AnchoDeBaldosa)
             .OrderBy(c => Math.Abs(c.Centro - x)).ThenBy(c => c.Marcha).FirstOrDefault();
+
+    /// <summary>
+    /// [28-nov-2026, seguimiento 7 a del port] La decision del andador ante un botin nuevo en el registro: que curiosidad del
+    /// pasillo ha robado un cleptomano (null si ninguna). Sale SOLO de lo que es igual en los dos juegos: el registro y la
+    /// partida de al empezar a andar. <see cref="CurioDelRobo"/> (la de antes, por la partida y la X del momento) con dos
+    /// curiosidades contiguas podia dar una en cada juego: cada juego escribe la partida a su ritmo.
+    /// Un robo es un botin JUSTO tras pisar una baldosa: entre medias solo tiradas (y quiza otros botines o narraciones)
+    /// [MEDIDO en las 20 vistas: `e2e_h4b` del 16-oct y del 27-nov, los dos juegos: `Moved onto areatile 4` y, 3-6 s despues,
+    /// `Loot:`, sin nada mas]. La curiosidad robada es la de esa baldosa de marcha (o la de entrada, si el botin sigue al
+    /// `move to area` del pasillo por uno de sus extremos), si estaba pendiente al empezar y no pasada. Un botin tras otra
+    /// cosa (combate, carga de la partida, otra zona) no es un robo.
+    /// </summary>
+    public static BaldosaEnMarcha? CurioRobada(LoQueVeElAndador v)
+    {
+        for (int i = Math.Max(0, v.PrimeroNuevo); i < v.Rastro.Count; i++)
+        {
+            if (v.Rastro[i].Tipo != TipoSuceso.Botin) continue;
+            int marcha = BaldosaPisadaAntes(v.Rastro, i, v.Pasillo, v.AlEmpezar.Count);
+            if (marcha < 0 || marcha >= v.AlEmpezar.Count) continue;
+            var c = v.AlEmpezar[marcha];
+            if (c.Casilla.CurioPendiente && !v.Pasadas.Contains(v.Pasillo + ":" + marcha)) return c;
+        }
+
+        return null;
+    }
+
+    /// <summary>La baldosa de marcha del pasillo <paramref name="pasillo"/> (de <paramref name="n"/> baldosas) que el grupo
+    /// acababa de pisar segun el registro cuando salio el botin <paramref name="botin"/>, o -1 si el botin no sigue a una pisada
+    /// en ese pasillo.</summary>
+    private static int BaldosaPisadaAntes(IReadOnlyList<Suceso> rastro, int botin, string pasillo, int n)
+    {
+        for (int j = botin - 1; j >= 0; j--)
+        {
+            var s = rastro[j];
+            if (s.Tipo is TipoSuceso.Botin or TipoSuceso.Narracion) continue;
+            if (s.Tipo == TipoSuceso.Zona)
+                return s["zona"] == pasillo && (s["baldosa"] == "0" || s["baldosa"] == (n - 1).ToString(System.Globalization.CultureInfo.InvariantCulture)) ? 0 : -1;
+            if (s.Tipo != TipoSuceso.Baldosa || !int.TryParse(s["baldosa"], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out int marcha))
+                return -1;                                                   // un combate, una carga, una puerta: no es un robo
+            for (int k = j - 1; k >= 0; k--)
+                if (rastro[k].Tipo == TipoSuceso.Zona) return rastro[k]["zona"] == pasillo ? marcha : -1;
+            return -1;                                                       // sin saber en que zona: nada
+        }
+
+        return -1;
+    }
 
     /// <summary>[H4c] La baldosa de la trampa que acaba de saltar con el grupo en <paramref name="x"/>: la suya o, si esa no
     /// lleva trampa pendiente, la de delante [MEDIDO 2026-10-16: tras un desarme fallido salto al echar a andar con la X

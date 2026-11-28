@@ -160,6 +160,117 @@ public class MazmorraH4cPruebas
         Assert.Null(MapaDeMazmorra.CurioDelRobo(new[] { nada, nada, nada, nada, usada, nada }.Select((c, k) => new BaldosaEnMarcha(k, c)).ToArray(), "coPQ", 2560, ninguna));
     }
 
+    // ---- [28-nov-2026, seguimiento 7 a del port] el robo, decidido solo con lo que es IGUAL en los dos juegos -------------
+
+    /// <summary>Lineas COPIADAS del registro del juego de Ana en `e2e_h4b` (27-nov-2026 18:40, ejecucion
+    /// `20261127-183402-media-derivar`, `app-P.log`; las de Beto, iguales): vuelta de rooQ a rooP por coPQ, el grupo pisa las
+    /// baldosas 1 a 4 y un cleptomano saquea la curiosidad de la 4 (botin sin que nadie la abra). Sin las tiradas; el rastro
+    /// se arma con el mismo filtro que el andador (<see cref="JuegoEnMarcha.EntraEnElRastro"/>).</summary>
+    private static readonly string[] RoboDeVerdad =
+    [
+        "[2026-11-27 18:40:35] [INFO] [General] move to area 'coPQ', tile 0",
+        "[2026-11-27 18:40:37] [INFO] [General] Moved onto areatile 1",
+        "[2026-11-27 18:40:39] [INFO] [General] Moved onto areatile 2",
+        "[2026-11-27 18:40:41] [INFO] [General] Moved onto areatile 3",
+        "[2026-11-27 18:40:41] [INFO] [General] Narration: entry type: deaths_door audio event type: /vo/bad/deaths_door_02 ",
+        "[2026-11-27 18:40:50] [INFO] [General] Moved onto areatile 4",
+        "[2026-11-27 18:40:53] [INFO] [General] Loot: Rolled ItemEntry:2 provision- in LootTable:S",
+        "[2026-11-27 18:40:53] [INFO] [General] Loot: Rolled TableEntry:C in LootTable:B",
+        "[2026-11-27 18:40:53] [INFO] [General] Loot: Rolled ItemEntry:250 gold- in LootTable:C",
+        "[2026-11-27 18:40:53] [INFO] [General] Loot: Rolled TableEntry:G in LootTable:B",
+        "[2026-11-27 18:40:53] [INFO] [General] Loot: Rolled ItemEntry:1 gem-citrine in LootTable:G",
+    ];
+
+    private static List<Suceso> Rastro(IEnumerable<string> lineas) =>
+        lineas.Select(RegistroDelJuego.Clasificar).Where(JuegoEnMarcha.EntraEnElRastro).ToList();
+
+    private static BaldosaEnMarcha[] Marcha(params CasillaDeMapa[] c) => c.Select((x, k) => new BaldosaEnMarcha(k, x)).ToArray();
+
+    // Curiosidad sin usar (`content` 7, `curio_prop` 0x3072A60D: copiados de la partida de Ana en el punto 33) y la misma ya
+    // usada (`content` 0, como queda tras el robo cuando el juego lo escribe).
+    private static readonly CasillaDeMapa Curio = new(7, 0, 0, 7, 0x3072A60Du, 0, 0, 3), Usada = new(7, 0, 0, 0, 0x3072A60Du, 0, 0, 3),
+        Nada = new(0, 0, 0, 0, 0, 0, 0, 3);
+
+    /// <summary>Dos curiosidades pendientes en baldosas CONTIGUAS (la de la marcha 4, la de verdad, y otra en la 5, de pega).
+    /// Los dos juegos reciben el mismo registro y empezaron a andar con la misma partida, pero cada uno escribe la partida a su
+    /// ritmo: cuando mira el botin, Ana ya escribio el robo (la 4 a `content` 0) y Beto aun no, y cada uno ve al grupo en una
+    /// X algo distinta. Decidido por la partida y la X del momento, Ana gastaba la 5 y Beto la 4 (desincronizacion); decidido
+    /// por el registro (la ultima baldosa pisada antes del botin) y la partida de al empezar, los dos gastan la 4.</summary>
+    [Fact]
+    public void El_robo_con_dos_curiosidades_contiguas_sale_igual_en_los_dos_juegos_aunque_escriban_la_partida_a_destiempo()
+    {
+        var rastro = Rastro(RoboDeVerdad);
+        int primerBotin = rastro.FindIndex(s => s.Tipo == TipoSuceso.Botin);
+        var alEmpezar = Marcha(Nada, Nada, Nada, Nada, Curio, Curio);
+        var ninguna = new HashSet<string>();
+        var ana = new LoQueVeElAndador(rastro, primerBotin, "coPQ", alEmpezar, Marcha(Nada, Nada, Nada, Nada, Usada, Curio), 2900, ninguna);
+        var beto = new LoQueVeElAndador(rastro, primerBotin, "coPQ", alEmpezar, Marcha(Nada, Nada, Nada, Nada, Curio, Curio), 2950, ninguna);
+
+        var deAna = MapaDeMazmorra.CurioRobada(ana);
+        var deBeto = MapaDeMazmorra.CurioRobada(beto);
+
+        Assert.Equal(deBeto?.Marcha, deAna?.Marcha);                                              // la misma en los dos juegos
+        Assert.Equal(4, deAna?.Marcha);                                                           // la de la baldosa pisada
+        Assert.Equal(4, MapaDeMazmorra.CurioRobada(ana with { PrimeroNuevo = 0 })?.Marcha);        // mirado desde antes: igual
+        Assert.Equal(4, MapaDeMazmorra.CurioRobada(ana with { X = 0, Ahora = Marcha(Nada, Nada, Nada, Nada, Nada, Nada) })?.Marcha);
+        Assert.Null(MapaDeMazmorra.CurioRobada(ana with { Pasadas = new HashSet<string> { "coPQ:4" } }));     // ya pasada: ni esa ni la de al lado
+        Assert.Null(MapaDeMazmorra.CurioRobada(ana with { AlEmpezar = Marcha(Nada, Nada, Nada, Nada, Usada, Curio) }));   // ya usada al empezar
+        Assert.Null(MapaDeMazmorra.CurioRobada(ana with { Pasillo = "coKP" }));                    // el registro dice otro pasillo
+        Assert.Null(MapaDeMazmorra.CurioRobada(ana with { PrimeroNuevo = rastro.Count }));         // nada nuevo que mirar
+        // Si el juego solo habia dejado leer el primer `Loot: Rolled` cuando se miro, los siguientes siguen siendo de la baldosa 4.
+        Assert.Equal(4, MapaDeMazmorra.CurioRobada(ana with { PrimeroNuevo = primerBotin + 2 })?.Marcha);
+        // (De pega) una narracion entre la pisada y el botin no cambia la baldosa.
+        var conNarracion = Rastro([.. RoboDeVerdad.Take(6), RoboDeVerdad[4], .. RoboDeVerdad.Skip(6)]);
+        Assert.Equal(4, MapaDeMazmorra.CurioRobada(ana with { Rastro = conNarracion, PrimeroNuevo = 0 })?.Marcha);
+    }
+
+    /// <summary>¿Puede salir un botin mientras se anda por otra cosa que un robo? En el registro, el robo es SIEMPRE un botin
+    /// justo tras pisar la baldosa (entre medias solo tiradas: las 20 vistas, 16-oct y 27-nov, los dos juegos). El botin de
+    /// un combate (lineas COPIADAS de la misma ejecucion, 18:40:11-13) y el que el juego reparte al cargar la partida (de
+    /// `raices\P\app-20261007-045548-ddcoop.log` del laboratorio) van tras otras cosas: no gastan ninguna curiosidad, aunque
+    /// haya una pendiente donde esta el grupo. Y un robo nada mas entrar en el pasillo (aun sin `Moved onto areatile`) es
+    /// el de la baldosa de entrada.</summary>
+    [Fact]
+    public void Un_botin_que_no_sigue_a_una_pisada_no_es_un_robo()
+    {
+        var alEmpezar = Marcha(Nada, Nada, Nada, Curio, Curio, Nada);
+        var ninguna = new HashSet<string>();
+        LoQueVeElAndador Ve(List<Suceso> r) => new(r, 0, "coPQ", alEmpezar, alEmpezar, 2160, ninguna);
+
+        var combate = Rastro(RoboDeVerdad.Take(4).Concat([
+            "[2026-11-27 18:40:11] [INFO] [General] Narration: entry type: kill_monster audio event type: /vo/good/kill_first_04 ",
+            "[2026-11-27 18:40:13] [INFO] [General] [CB] RERANK-POS guid=1 (crusader) spacingIndex=0 rank=0x1 pos=1 curX=780.0 -> targetX=780.0 tween=0",
+            "[2026-11-27 18:40:13] [INFO] [General] [CB] RERANK-POS guid=37 (corpse_A) spacingIndex=0 rank=0x1 pos=1 curX=1140.0 -> targetX=1140.0 tween=0",
+            "[2026-11-27 18:40:13] [INFO] [General] Loot: Rolled TableEntry:G in LootTable:A",
+            "[2026-11-27 18:40:13] [INFO] [General] Loot: Rolled ItemEntry:1 gem-citrine in LootTable:G",
+        ]));
+        Assert.Null(MapaDeMazmorra.CurioRobada(Ve(combate)));
+
+        var carga = Rastro(RoboDeVerdad.Take(4).Concat([
+            "[2026-10-06 23:48:44] [INFO] [General] DungeonController: m_IsInputActive=1",
+            "[2026-10-06 23:48:49] [INFO] [General] Loot: Rolled ItemEntry:1 supply-torch in LootTable:TORCHONLY",
+            "[2026-10-06 23:48:49] [INFO] [General] Narration: entry type: loot audio event type: /vo/good/loot_first_02",
+        ]));
+        Assert.Null(MapaDeMazmorra.CurioRobada(Ve(carga)));
+
+        // Robo nada mas entrar (por cualquiera de los dos extremos: `tile 0` o `tile 5` en un pasillo de 6): la de la marcha 0.
+        var entrada = Marcha(Curio, Curio, Nada, Nada, Nada, Nada);
+        foreach (string tile in new[] { "0", "5" })
+        {
+            var nadaMasEntrar = Rastro([$"[2026-11-27 18:40:35] [INFO] [General] move to area 'coPQ', tile {tile}", RoboDeVerdad[6]]);
+            Assert.Equal(0, MapaDeMazmorra.CurioRobada(Ve(nadaMasEntrar) with { AlEmpezar = entrada, Ahora = entrada, X = 600 })?.Marcha);
+        }
+
+        // (De pega) un `move to area` a media baldosa (como al cargar la partida en un pasillo) no es entrar: no se sabe cual.
+        var aMedias = Rastro(["[2026-11-27 18:40:35] [INFO] [General] move to area 'coPQ', tile 3", RoboDeVerdad[6]]);
+        var todas = Marcha(Curio, Curio, Curio, Curio, Curio, Curio);
+        Assert.Null(MapaDeMazmorra.CurioRobada(Ve(aMedias) with { AlEmpezar = todas, Ahora = todas }));
+
+        // Un botin en una SALA (la ultima zona del registro no es el pasillo) no es de este pasillo.
+        var enSala = Rastro([.. RoboDeVerdad.Take(6), "[2026-11-27 18:41:04] [INFO] [General] move to area 'rooP', tile 0", RoboDeVerdad[6]]);
+        Assert.Null(MapaDeMazmorra.CurioRobada(Ve(enSala)));
+    }
+
     [Fact]
     public void La_acampada_tiene_sus_raciones_su_descanso_y_cuatro_heroes_junto_al_fuego()
     {
