@@ -3,18 +3,25 @@
 **Qué es:** cómo está hecha la ventana de «Cooperativo Darkest Dungeon.exe» (el lanzador de un clic) desde el 28-nov-2026, qué
 enseña en cada estado y por qué, y cómo se comprueba. **Cuándo leerlo:** antes de tocar `src\DDCoop.Lanzador\Ventana.cs`,
 `Controles.cs`, `Lienzo.cs` o `VistaDePasos.cs`, o un texto que el lanzador dice (`Trabajo.cs`).
-**Estado:** VIVO — comprobado el 29-nov-2026 con `probar-lanzador.ps1` y el arnés (abajo).
+**Estado:** VIVO — comprobado el 29-nov-2026 con `probar-lanzador.ps1` y el arnés (abajo), y corregido ese mismo día con lo que
+encontró el revisor en contexto limpio (sección «Corrección del 29-nov-2026»).
 **Fuente de verdad:** el código de `src\DDCoop.Lanzador\` y lo que deja `herramientas\lanzador\Arnes\correr-arnes.ps1`.
 **Sirve para:** cambiar la ventana sin romper el contrato con las pruebas ni inventar datos.
 
 ## Lo esencial
 
 - El aspecto lo manda el lienzo que aprobó el dueño el 28-nov-2026 («Dale con todo»): seis estados de 640 x 460 (primera vez,
-  listo, fallo, OneDrive, falta el programa de Microsoft, falta el juego). Commits `a5fc424` (ventana) y `9ae0509` (pruebas y arnés).
+  listo, fallo, OneDrive, falta el programa de Microsoft, falta el juego). Commits `a5fc424` (ventana) y `9ae0509` (pruebas y arnés);
+  corrección tras el revisor en contexto limpio (29-nov-2026): `f6e3866` (ventana) y `44f8ed9` (pruebas).
 - **La ventana solo enseña textos que ya van al registro** (`lanzador.log`), tal cual; lo único suyo son los rótulos de los
-  controles («Ver detalles», «Cerrar», «Paso N de 5», «Los 5 pasos están bien»). Lo que el lienzo enseña y la lógica no da, no sale.
+  controles («Ver detalles», «Cerrar», «Paso N de 5», «Los 5 pasos están bien») y los iconos de estado de la tarjeta (salen del
+  orden de los pasos). Lo que el lienzo enseña y la lógica no da, no sale.
 - **Contrato con `probar-lanzador.ps1`** (no se rompe): el titular y la indicación son `Label` (clase STATIC) con su texto ENTERO
   en `Text`; los botones son `Button` con su texto; la lista de pasos es el único `TextBox` (EDIT) y lleva cada línea `paso:` + CRLF.
+  Desde el 29-nov-2026, además, **lo que se VE sin abrir «Ver detalles»** (la tarjeta, «Paso N de 5», la línea del Listo, el aviso
+  de «no la cierres») lleva su texto ENTERO en `Text` (WM_GETTEXT; la tarjeta, cada paso «N. Nombre» y su última línea separados
+  por CRLF) y `herramientas\lanzador\Probador\LoQueSeVe.cs` comprueba con el .exe de verdad que todo texto visible sale del registro
+  (o es un rótulo) y que se ve lo que tiene que verse.
 - Siempre oscura, como el juego (no sigue el tema claro/oscuro de Windows: decisión del 28-nov-2026). Con Contraste alto de
   Windows, los colores del sistema.
 
@@ -29,6 +36,7 @@ enseña en cada estado y por qué, y cómo se comprueba. **Cuándo leerlo:** ant
 | `src\DDCoop.Lanzador\Trabajo.cs` | Solo dos cambios: `Tono.Aviso` en los estados en que falta algo de la persona y `internal const int Pasos = 5`. |
 | `herramientas\lanzador\compilar-lanzador.ps1` | Mete `recursos\logo.ico` también como recurso `DDCoop.Lanzador.logo.ico` (la ventana lo dibuja a 16, 48 y 96 px). |
 | `herramientas\lanzador\Probador\PruebasDeLaVentana.cs` | 29 comprobaciones de `VistaDePasos.cs` (corren con `probador logica`). |
+| `herramientas\lanzador\Probador\LoQueSeVe.cs` | [29-nov-2026] Lo que se ve sin «Ver detalles» = lo que dice el registro. Reescribe A PROPÓSITO la regla de la tarjeta (sin llamar a `VistaDePasos`). Lo usan el e2e (`CompararLoQueSeVe`, y en (b) a mitad de instalar) y el arnés (`SeVe`). Lo compilan `probar-lanzador.ps1`, `Arnes\mutantes-vista.ps1` y `Arnes\correr-arnes.ps1`. |
 | `herramientas\lanzador\Arnes\` | Capturas y comprobaciones de la ventana (sección «Cómo verificar»). |
 
 ## Qué enseña cada estado
@@ -37,7 +45,7 @@ enseña en cada estado y por qué, y cómo se comprueba. **Cuándo leerlo:** ant
 
 | Estado del lienzo | Llamadas de `IPantalla` que lo producen (motivo del `# fin`) | Aspecto | Qué se ve |
 |---|---|---|---|
-| «Main» (primera vez) | `Titular("Preparando el cooperativo (solo la primera vez)…", Normal)`, `Decir` de cada paso, sin `Terminar` | Trabajando | Logo 48 + titular; tarjeta con los pasos empezados; «Ver detalles» y «Paso N de 5» |
+| «Main» (primera vez) | `Titular("Preparando el cooperativo (solo la primera vez)…", Normal)`, `Decir` de cada paso, sin `Terminar` | Trabajando | Logo 48 + titular; tarjeta con los pasos empezados; «Ver detalles» y «Paso N de 5». Si se intenta cerrar mientras instala (`Ocupado(true)`): el aviso «(Espera, no la cierres todavía…)» ENTERO en un recuadro de borde oro, encima de la tarjeta, hasta `Ocupado(false)` |
 | «Listo» | `Titular("Listo: la App del cooperativo está abierta", Bien)` + `Terminar(0, …, cerrarSola: true)` (`app-abierta`, `app-ya-abierta`, `app-lenta`) | Listo | Logo 96, titular centrado, la última línea del paso 5, «Los 5 pasos están bien» (solo si los 5 están hechos) y «Cerrar» |
 | «Fallo» | `Titular(…, Mal)` + `Indicar` + (casi siempre) `Boton("Abrir la carpeta del registro", …)` + `Terminar(1, …)` (`instalador codigo=N`, `sin-paquete`, `huella-*`, `ruta-larga`, `zip-danado`, `copia-distinta`, `descompresion-incompleta`, `paquete-incompleto`, `sin-app`, `app-cerrada`, `excepcion`, `uso`) | Fallo | Icono de error + titular rojo; el 1.er párrafo de la indicación en la caja roja, el resto como cuerpo; «Ver detalles», «Cerrar» y la acción |
 | «OneDrive» | `Titular("Entra con tu otro usuario de Windows para jugar", Aviso)` + `Indicar` (3 párrafos) + `Boton` (`documentos`) | Aviso | Logo + titular oro; párrafo 1 cuerpo, 2 en recuadro, 3 nota tenue |
@@ -51,6 +59,10 @@ enseña en cada estado y por qué, y cómo se comprueba. **Cuándo leerlo:** ant
   debajo. Un paso está hecho si después empezó otro (el trabajo solo pasa al siguiente si el anterior salió bien); el último está
   en curso mientras se trabaja y, al terminar, toma el tono del último titular (Bien = hecho, Mal = fallo, Aviso = falta algo,
   Normal = sin confirmar). Nombre y última línea van en UNA línea con «…»: así la tarjeta no cambia de alto mientras se trabaja.
+  Enteros, en «Ver detalles», en el registro y en el `Text` de la tarjeta (lo que leen las pruebas).
+- **El aviso de «no la cierres»** (29-nov-2026): lo dice la ventana, no el trabajo. Va UNA vez a la lista y al registro (`paso:`,
+  como antes; las pruebas lo buscan tal cual) y se ve entero en su recuadro mientras siga instalando; NO va a la tarjeta (que sigue
+  con la última línea del trabajo). Cada intento de cerrar vuelve a la vista principal y lo desplaza a la vista.
 - **«Paso N de 5»:** N es el número del último paso empezado; 5 es `Trabajo.Pasos` (el lienzo decía «de 4»: la lógica tiene 5 pasos
   numerados, el 5 es abrir la App). Si se añade o quita un paso en `Trabajo.Todo`, se cambia `Pasos`.
 - **Barra de avance SIN porcentaje:** el trabajo no sabe cuánto le falta (copiar, descomprimir e instalar no dan avance). Es un
@@ -66,7 +78,10 @@ enseña en cada estado y por qué, y cómo se comprueba. **Cuándo leerlo:** ant
 
 | Decisión | Por qué |
 |---|---|
-| Sin el marco de Windows, con `WS_SYSMENU` y `WS_MINIMIZEBOX` añadidos | Como el lienzo, y sin perder nada: se arrastra por la barra (WM_NCHITTEST = HTCAPTION; Aero Snap), Alt+Espacio abre el menú de la ventana, minimiza desde la barra de tareas y sigue en ella (sin dueño ni WS_EX_TOOLWINDOW). |
+| Sin el marco de Windows, con `WS_SYSMENU` y `WS_MINIMIZEBOX` añadidos | Como el lienzo, y sin perder nada: se arrastra por la barra (WM_NCHITTEST = HTCAPTION), Alt+Espacio abre el menú de la ventana, se minimiza y se restaura (SC_MINIMIZE / SC_RESTORE, MEDIDO en el arnés desde el 29-nov-2026) y sigue en la barra de tareas (sin dueño ni WS_EX_TOOLWINDOW). Aero Snap (acoplarla arrastrándola al borde) NO se ha probado y sin `WS_THICKFRAME` no es de esperar. |
+| Minimizada no se maqueta (`Ventana.Maquetar`) | TRAMPA medida por el revisor el 29-nov-2026: minimizada, WinForms da 0 de ancho; maquetar con eso «crecía» la ventana a 0 x algo y Windows lo guardaba como tamaño al restaurar (volvía de 2 px de ancho, sin forma de verla). Al restaurar, `OnResize` maqueta con el tamaño de verdad. |
+| Al terminar, y al llegar una indicación, vuelve a la vista principal aunque «Ver detalles» estuviera abierto | Lo que tiene que hacer la persona (la caja roja, la indicación, el botón) a la vista; antes, con los detalles abiertos, el fallo acababa sin explicación visible. Los detalles se pueden volver a abrir. |
+| Contraste alto: pista de la barra = fondo con borde; trozo = resaltado del sistema (`Primario` = Highlight) | Antes los dos eran WindowText: una barra llena y quieta, como «terminado». Sin Contraste alto no cambia nada. |
 | Alt+F4 explícito en `ProcessCmdKey` | TRAMPA medida el 29-nov-2026: sin marco, Windows no convertía Alt+F4 en cierre (un `Form` con marco sí, con la misma simulación). Pasa por `OnFormClosing`: mientras instala, no cierra y lo dice. |
 | «Cerrar» no se ve mientras trabaja; sí en todos los finales (también en Listo) | Como el lienzo mientras trabaja (antes estaba apagado: Esc tampoco cerraba). En Listo no estaba en el lienzo, pero la ventana se cierra sola en 1,5 s y `probar-lanzador` exige «Cerrar» visible al leerla; además deja cerrarla ya. |
 | «Ver detalles» también en los finales con pasos | La ventana de antes enseñaba siempre la lista entera; el lienzo solo lo tenía en «Main». En Aviso/Fallo el enlace pasa a «Ver la explicación»; en Trabajando/Informe, a «Ver los pasos». |
@@ -91,7 +106,8 @@ enseña en cada estado y por qué, y cómo se comprueba. **Cuándo leerlo:** ant
 | Titular y enlace (oro) | #E8A531 sobre #120D0B | 9,06:1 | 4,5:1 |
 | Titular de fallo | #E0574A sobre #120D0B | 5,18:1 | 4,5:1 |
 | Caja roja | #F0C9C2 sobre #1E0F0D | 12,25:1 | 4,5:1 |
-| Recuadro | #E8DDC8 sobre #17110E | 13,90:1 | 4,5:1 |
+| Recuadro (y el aviso de «no la cierres») | #E8DDC8 sobre #17110E | 13,90:1 | 4,5:1 |
+| Borde del aviso de «no la cierres» | #B08A3E sobre #120D0B (fuera) / #17110E (dentro) | 6,02:1 / 5,83:1 | 3:1 |
 | Tarjeta: última línea | #BFB29C sobre #17110E | 8,96:1 | 4,5:1 |
 | Detalles (monoespaciada) | #CFC3AE sobre #0B0807 | 11,47:1 | 4,5:1 |
 | Botón principal (y al pasar) | #120D0B sobre #B08A3E (#C49A4A) | 6,02:1 (7,41:1) | 4,5:1 |
@@ -113,10 +129,12 @@ alto, los colores son los del tema de Windows (Window, WindowText, Highlight, Hi
 2. Lógica y mutantes — `powershell -NoProfile -ExecutionPolicy Bypass -File herramientas\lanzador\probar-lanzador.ps1 -SoloLogica -Mutantes -Exe <lanzador.exe> -Zip <paquete.zip con su .sha256> -Laboratorio <Darkest Laboratorio>`
    → `[1] pruebas de logica: 82 comprobaciones, 0 fallos` y `14 de 14 muertos`.
 3. De extremo a extremo (sin juego; usa la raíz F del laboratorio, que no puede estar viva) — lo mismo sin `-SoloLogica -Mutantes`
-   → `[2] e2e: 269 comprobaciones, 0 fallos` y `RESULTADO: BIEN`. Deja sus registros en `herramientas\lanzador\ejecuciones\<sello>\`.
+   → `[2] e2e: 290 comprobaciones, 0 fallos` (269 hasta el 28-nov; +21 de lo que se ve) y `RESULTADO: BIEN`. Deja sus registros en
+   `herramientas\lanzador\ejecuciones\<sello>\` y, en `capturas\`, `b-tras-la-X-lanzador.png` (la ventana de verdad tras la «✕»).
 4. Capturas de la ventana con esos registros — `powershell -NoProfile -ExecutionPolicy Bypass -File herramientas\lanzador\Arnes\correr-arnes.ps1 -Log herramientas\lanzador\ejecuciones\<sello>\prueba_local_DDCoop_lanzador.log -LogRoto herramientas\lanzador\ejecuciones\<sello>\prueba_local-paquete-roto_DDCoop_lanzador.log -Salida <carpeta> [-Lienzo <carpeta>]`
-   → `RESULTADO: BIEN (128 comprobaciones, 0 fallos)`; un PNG por estado a 96/120/144/192 ppp, con letra grande (zoom 2,25, 3,375 y
-   4,5), Contraste alto, foco, detalles y sin animaciones. Con `-Lienzo`, además `par-<Estado>-<ppp>.png` (lienzo y ventana juntos).
+   → `RESULTADO: BIEN (217 comprobaciones, 0 fallos)` (128 hasta el 28-nov); un PNG por estado a 96/120/144/192 ppp, con letra grande
+   (zoom 2,25, 3,375 y 4,5), Contraste alto, foco, detalles, sin animaciones, `restaurada-*.png`, `aviso-no-cerrar-*.png` y
+   `detalles-y-*.png`. Con `-Lienzo`, además `par-<Estado>-<ppp>.png` (lienzo y ventana juntos).
 5. Pares con el lienzo — `python -I herramientas\lanzador\Arnes\lienzo_estatico.py <carpeta project del lienzo> <html> "<frase ✗ del instalador>" "<ruta del registro>"`
    y `powershell -NoProfile -ExecutionPolicy Bypass -File herramientas\lanzador\Arnes\lienzo-a-png.ps1 -Html <html> -Salida <carpeta lienzo>`
    (Edge sin ventana, perfil temporal propio). La carpeta del lienzo (exportada de /design) no está en el repo.
@@ -138,6 +156,23 @@ alto, los colores son los del tema de Windows (Window, WindowText, Highlight, Hi
 - MEDIDO: a 96/120/144/192 ppp la primera vez cabe en 640 x 460 x zoom sin crecer; OneDrive crece 28 a 59 px (96 a 192 ppp) (su texto real es más
   largo que el del lienzo); a 3,375 y 4,5 el cuerpo se desplaza.
 
+## Corrección del 29-nov-2026 (lo que encontró el revisor en contexto limpio)
+
+El revisor dio MAL: un defecto grave, tres medios y cuatro leves. Antes de arreglar nada, las comprobaciones nuevas del arnés se
+corrieron contra la ventana sin arreglar: `RESULTADO: MAL (182 comprobaciones, 35 fallos)`, y reprodujeron cada defecto (p. ej.
+`minimizar y restaurar (trabajando, zoom 1.5): 960x690 -> minimizada=True (0x896) -> Normal 2x1174`). Con el arreglo, 217 / 0.
+
+| Defecto (gravedad) | Arreglo | Prueba que lo mata |
+|---|---|---|
+| Minimizar y restaurar la dejaba de 2 px de ancho (grave) | `Ventana.Maquetar` no maqueta minimizada (ni con ancho o alto 0) | Arnés, sección 6: trabajando, con líneas llegadas mientras estaba minimizada y terminada en fallo, a zoom 1 y 1,5: vuelve con su tamaño y nada cortado |
+| El aviso de «no la cierres» salía recortado en la tarjeta y la línea siguiente lo borraba; el segundo intento no decía nada (medio) | Recuadro propio con el aviso entero mientras instala; no va a la tarjeta; cada intento vuelve a la vista principal y lo desplaza a la vista; se quita con `Ocupado(false)` | Arnés (zoom 1 y 3,375, cuerpo desplazado) y e2e (b): con el .exe de verdad, tras la «✕» y mientras sigue instalando, un control visible con el aviso entero |
+| Con «Ver detalles» abierto, el fallo acababa sin explicación visible (medio) | `Indicar` (con texto) y `Terminar` vuelven a la vista principal | Arnés: Fallo y OneDrive con los detalles abiertos antes del último titular: la indicación se ve, el contrato de `probar-lanzador` se cumple y los detalles se pueden volver a abrir |
+| La e2e no comparaba lo que se ve (medio) | Cada control de lo que se ve lleva su texto entero en `Text`; `Probador\LoQueSeVe.cs` | e2e: `(x) lo que se ve sin «Ver detalles» … sale de su registro` en cada caso (y en (b) a mitad de instalar); (b) comprueba que la primera vez tiene los pasos 1 a 5. Arnés: lo mismo en cada estado, zoom y sesión |
+| Contraste alto: barra llena y quieta (leve) | Pista = fondo con borde; trozo = Highlight | Arnés: píxeles de la barra en la captura (trozo y pista, al menos un 15 % de cada uno), con y sin Contraste alto |
+| «Aero Snap» y «minimiza» sin respaldo (leve) | Quitado «Aero Snap» (no probado); minimizar, ya medido | — |
+| «Steam no dice si está entero» recortado en la tarjeta y su paso con ✓ (leve) | NO arreglado: ver «Lo que falta» | — |
+| El ✓ sale del orden y afirma más que el registro (`--comprobar`, paso 4 sin `.sha256`) (leve) | NO arreglado: ver «Lo que falta» | — |
+
 ## Lo que falta o no se comprobó
 
 - SUPUESTO: Contraste alto de verdad (el arnés fuerza los colores del sistema sin cambiar el ajuste de Windows: se vieron en claro).
@@ -145,12 +180,19 @@ alto, los colores son los del tema de Windows (Window, WindowText, Highlight, Hi
   pintó a la fuerza (`BotonLienzo.FocoDibujado`), sin quitarle el foco a la persona; Alt+F4, Esc e Intro con el estado del teclado
   del propio hilo (`SetKeyboardState`).
 - SUPUESTO: la animación de la barra (el arnés y las pruebas van con `--fuera-de-pantalla`, que no anima).
+- SUPUESTO: minimizar con el botón de la barra de tareas, Win+D o Win+M con la ventana EN pantalla (medido con SC_MINIMIZE /
+  SC_RESTORE y la ventana fuera de la pantalla: el mismo WM_SIZE). Aero Snap: no probado.
 - PENDIENTE: el cambio de escala con la ventana abierta y otro monitor con otra escala (el proceso entiende la escala del sistema,
   no la de cada monitor: Windows la estira, como antes).
-- PENDIENTE: revisión en contexto limpio y que el dueño vea el resultado; la entrega (`entregas\`, acceso directo) la monta el
-  orquestador.
+- PENDIENTE: que el dueño vea el resultado y una segunda revisión en contexto limpio de esta corrección; la entrega (`entregas\`,
+  acceso directo) la monta el orquestador.
 - PENDIENTE (decisión del dueño): si quiere los textos del lienzo (listas numeradas, introducción del Fallo, botones cortos), hay que
   cambiarlos en `Trabajo.cs` y en las comprobaciones de texto del probador.
+- PENDIENTE (leves del revisor, piden cambiar lo que dice el trabajo): (1) «Steam no dice si está entero» sale recortado en la
+  tarjeta y su paso con ✓: el dato desconocido debería pintarse distinto, pero la ventana solo sabe el ORDEN de los pasos; hace falta
+  que `Trabajo.cs` le diga el estado de cada paso (un cambio de `IPantalla`). (2) El ✓ afirma más que el registro: en `--comprobar`
+  marca hechos «Lo copiaría…» y «Abriría la App», y «Los 5 pasos están bien» saldría aunque el paso 4 siguiera sin `.sha256` (esto
+  último SUPUESTO, por el código). Lo mismo: o el trabajo dice el estado, o la ventana deja de afirmarlo; decisión del dueño.
 
 ## Si algo falla
 
@@ -161,6 +203,10 @@ alto, los colores son los del tema de Windows (Window, WindowText, Highlight, Hi
 | `[FALLO] (x) y el boton «Cerrar»` | «Cerrar» oculto en un estado final. | `Actualizar`: `_cerrar.Visible = _terminado`. |
 | `RESULTADO: MAL (compila, pero con N avisos)` con CS1690 o CS0649 | Un campo de un `Control` (MarshalByRefObject) leído desde fuera, o un estático que solo asigna el arnés. | Propiedades (`Barra`, `ZoomForzado`, `FocoDibujado`, `ContrasteAltoForzado`). |
 | La ventana no se cierra con Alt+F4 | Sin marco, Windows no lo convierte en cierre. | `Ventana.ProcessCmdKey` (Alt+F4 → `Close()`). |
+| `[FALLO] (x) lo que se ve sin «Ver detalles» … sale de su registro: ensena «…», que no esta en su registro` | Un control visible enseña un texto que no es del registro ni un rótulo de `LoQueSeVe.cs`. | O el texto sale del registro, o es un rótulo fijo nuevo: entonces se añade a `rotulos` en `LoQueSeVe.cs` con su porqué. |
+| `… no se ve la tarjeta de pasos (esperada: …)` | La tarjeta no está visible, o su `Text` no es «N. Nombre» + CRLF + última línea de cada paso. | `TarjetaDePasos.Poner` pone el `Text`; la regla de pasos está escrita dos veces a propósito (`VistaDePasos.Filas` y `LoQueSeVe.Pasos`): si se cambia una, la otra. |
+| `[FALLO] minimizar y restaurar (…): … -> Normal 2x…` | Se maquetó con la ventana minimizada (ancho 0). | `Ventana.Maquetar` sale si `WindowState == Minimized` o el tamaño es 0. |
+| `[FALLO] (b) tras la X, mientras sigue instalando, el aviso … se ve ENTERO` | El aviso no está en un control visible con su texto entero. | `Ventana.OnFormClosing` pone `_avisoDeCierre.Text` y `_avisoALaVista`; `Actualizar` lo enseña mientras no termine ni se vean los detalles. |
 
 ## Qué NO se toca y por qué
 
