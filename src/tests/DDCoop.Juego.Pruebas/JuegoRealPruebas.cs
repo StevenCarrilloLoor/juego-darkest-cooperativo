@@ -42,6 +42,8 @@ public class JuegoRealPruebas
         public int IniciarR;
         public bool Cerrada;
         public double SegundosHastaAgente;
+        public Compilacion Compilacion = null!;
+        private bool _mapaPuesto;
         private readonly Stopwatch _reloj = Stopwatch.StartNew();
 
         public static InstanciaReal Lanzar(string n, string huella)
@@ -61,9 +63,36 @@ public class JuegoRealPruebas
             string tuberia = $"ddcoop-{Nombre}-{Proc.Pid}";
             IniciarR = Iny.CargarAgente(Rutas.AgenteDll, tuberia, Path.Combine(Raiz, "agente.log"));
             Agente = new ClienteAgente(tuberia);
+            Compilacion = Compilaciones.DeEjecutable(Rutas.ExeDe(Nombre));
             Ops = new Operaciones(Hwnd, Raiz, Rutas.Plantillas, new CanalPorAgente(Agente), Agente,
-                compilacion: Compilaciones.DeEjecutable(Rutas.ExeDe(Nombre)));   // de ahi sale la RVA de `Rules`
+                compilacion: Compilacion);                                   // de ahi sale la RVA de `Rules`
             SegundosHastaAgente = _reloj.Elapsed.TotalSeconds;
+        }
+
+        /// <summary>¿La MEMORIA dice que el combate espera la orden de un HEROE? La misma senal que usa el producto
+        /// (<see cref="LecturaDeCombate.EsperaOrdenDeHeroe"/>, en <c>JuegoEnMarcha.DondeEsta</c>): el registro no basta,
+        /// los monstruos pasan por los mismos <c>bs_turn_select_*</c> (trampa 22 del laboratorio). El agente de estas
+        /// pruebas arranca sin mapa de memoria; se le da la primera vez con la orden <c>mapa</c> (solo sirve a la orden
+        /// <c>combate</c>: con la porteria abierta o cerrada no se mira). <paramref name="visto"/> = lo leido, para el
+        /// mensaje si el plazo vence.</summary>
+        public bool EsperaOrdenDeHeroe(out string visto)
+        {
+            try
+            {
+                if (!_mapaPuesto)
+                {
+                    Agente!.Orden("mapa " + string.Join(' ', Compilacion.Mapa.Select(m => $"{m.Key}={m.Value}")));
+                    _mapaPuesto = true;
+                }
+                var m = new FuenteDeCombatePorAgente(Agente!).Leer();
+                visto = $"memoria: estado {m.Estado}, turno de {m.DeTurno?.ToString() ?? "nadie"}";
+                return m.EsperaOrdenDeHeroe(Compilacion);
+            }
+            catch (FalloNativo e)
+            {
+                visto = "memoria sin leer: " + e.Message;
+                return false;
+            }
         }
 
         public void Dispose()
@@ -288,7 +317,7 @@ public class JuegoRealPruebas
 
             for (int turno = 0; turno < 40; turno++)
             {
-                string? eP = Estable(P.Ops), eQ = Estable(q.Ops);
+                string? eP = Estable(P), eQ = Estable(q);
                 if (eP == null || eQ == null) break;
                 var dato = new Dictionary<string, object> { ["turno"] = turno + 1, ["estado_P"] = eP, ["estado_Q"] = eQ };
                 var monstruos = P.Ops.Actores().Values.Where(a => a.Bando == "monstruo").OrderBy(a => a.Rango).ThenBy(a => a.Guid).ToList();
@@ -326,8 +355,8 @@ public class JuegoRealPruebas
                         if (!okP && !okQ) continue;                 // habilidad u objetivo no validos: se prueba otra cosa
                         Assert.True(okP && okQ, $"la decision se ejecuto en una sola instancia (P={okP}, Q={okQ})");
                         // 4. Turno siguiente en las dos y comparacion de lo nuevo.
-                        Estable(P.Ops);
-                        Estable(q.Ops);
+                        Estable(P);
+                        Estable(q);
                         Thread.Sleep(300);
                         var (tp, sp) = Nuevas(P.Ops, marcaP);
                         var (tq, sq) = Nuevas(q.Ops, marcaQ);
@@ -415,13 +444,13 @@ public class JuegoRealPruebas
             P.Ops.IrASala(0, -1);
             PrimerTurno(P.Ops);
             var hechas = new List<string>();
-            while (hechas.Count < 2 && Estable(P.Ops) != null)
+            while (hechas.Count < 2 && Estable(P) != null)
             {
                 var accion = PrimeraAccionValida(P.Ops);
                 if (accion == null) break;
                 hechas.Add($"{accion.Value.Habilidad}->{accion.Value.Guid}");
             }
-            string? estadoP = Estable(P.Ops);
+            string? estadoP = Estable(P);
             hechos["acciones_de_P_a_solas"] = hechas;
             hechos["estado_P"] = estadoP ?? "sin combate";
             hechos["estado_Q_antes"] = q.Ops.EstadoDeCombate() ?? "sin combate";
@@ -442,7 +471,7 @@ public class JuegoRealPruebas
             Assert.True(quieto, "el disco de P no se quedo quieto");
             Assert.Equal(huellaP, instalada);
 
-            string? estadoQ = Estable(q.Ops);
+            string? estadoQ = Estable(q);
             var actoresP = P.Ops.Actores().Values.OrderBy(a => a.Guid).Select(a => $"{a.Guid}:{a.Clase}:{a.Bando}:{a.Rango}").ToList();
             var actoresQ = q.Ops.Actores().Values.OrderBy(a => a.Guid).Select(a => $"{a.Guid}:{a.Clase}:{a.Bando}:{a.Rango}").ToList();
             hechos["estado_Q_tras_reparar"] = estadoQ ?? "sin combate";
@@ -459,7 +488,7 @@ public class JuegoRealPruebas
             int acciones = 0;
             for (int turno = 0; turno < 40; turno++)
             {
-                if (Estable(P.Ops) == null || Estable(q.Ops) == null) break;
+                if (Estable(P) == null || Estable(q) == null) break;
                 var monstruos = P.Ops.Actores().Values.Where(a => a.Bando == "monstruo").OrderBy(a => a.Rango).ThenBy(a => a.Guid).ToList();
                 bool ejecutada = false;
                 foreach (int habilidad in new[] { 1, 2, 3, 4 })
@@ -473,8 +502,8 @@ public class JuegoRealPruebas
                                         () => okQ = q.Ops.AplicarDecision(habilidad, m.Guid));
                         if (!okP && !okQ) continue;
                         Assert.True(okP && okQ, $"la decision {habilidad}->{m.Guid} se ejecuto en una sola instancia (P={okP}, Q={okQ})");
-                        Estable(P.Ops);
-                        Estable(q.Ops);
+                        Estable(P);
+                        Estable(q);
                         Thread.Sleep(300);
                         var (tp, sp) = Nuevas(P.Ops, marcaP);
                         var (tq, sq) = Nuevas(q.Ops, marcaQ);
@@ -562,22 +591,29 @@ public class JuegoRealPruebas
         ops.EsperarTurno();
     }
 
-    /// <summary>Espera a que el combate este QUIETO esperando al jugador (o terminado: null) y lo devuelve.</summary>
-    private static string? Estable(Operaciones ops, int plazoMs = 60000)
+    /// <summary>Espera a que el combate este QUIETO esperando la orden de un HEROE (o terminado: null) y devuelve el estado
+    /// del registro. Esperando a un heroe = la MEMORIA lo dice (<see cref="InstanciaReal.EsperaOrdenDeHeroe"/>) y el
+    /// registro esta en <c>bs_turn_select_*</c> sin lineas nuevas en 400 ms; si le toca a un monstruo, sigue esperando.
+    /// [28-nov-2026] Antes bastaba el registro, y un monstruo se queda 2-3 s en <c>bs_turn_select_targets</c> sin escribir:
+    /// la prueba lo tomaba por el turno del jugador y su entrada caia en el <c>bs_turn_do_skill</c> DEL MONSTRUO, que
+    /// contaba como «la porteria dejo pasar la entrada» (docs\PORT-26437048.md 9.7 y 10). Solo cambia la espera.</summary>
+    private static string? Estable(InstanciaReal i, int plazoMs = 60000)
     {
+        var ops = i.Ops;
         var reloj = Stopwatch.StartNew();
+        string visto = "memoria sin mirar";
         while (reloj.ElapsedMilliseconds < plazoMs)
         {
             int n = ops.Log().Count;
             string? e = ops.EstadoDeCombate();
-            if (e == null || Operaciones.EsperaJugador.Contains(e))
+            if (e == null || (Operaciones.EsperaJugador.Contains(e) && i.EsperaOrdenDeHeroe(out visto)))
             {
                 Thread.Sleep(400);
-                if (ops.Log().Count == n && ops.EstadoDeCombate() == e) return e;
+                if (ops.Log().Count == n && ops.EstadoDeCombate() == e && (e == null || i.EsperaOrdenDeHeroe(out visto))) return e;
             }
             else Thread.Sleep(100);
         }
-        throw new InvalidOperationException("el combate no se quedo esperando al jugador: " + ops.EstadoDeCombate());
+        throw new InvalidOperationException($"el combate no se quedo esperando la orden de un heroe: registro {ops.EstadoDeCombate()}, {visto}");
     }
 
     private static int UltimaLinea(List<string> log, string texto)
