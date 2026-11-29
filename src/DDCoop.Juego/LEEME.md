@@ -17,9 +17,12 @@
   `SDL2.dll.<build>` (con `.<12 del SHA-256>` si el ejecutable ya estaba al dia; nunca se borra). Con el juego de esa raiz
   abierto (el exe o alguno de los que hay que cambiar sin poder abrirse para escribir) no toca nada (Windows SI deja renombrar
   un exe en marcha: se comprueba abriendolo para escribir). Lo usa `PreparacionDelJuego` (App e Instalar.bat). OJO (MEDIDO
-  28-nov-2026): las raices A, P, Q y F del laboratorio tienen aun de la 25463639 los otros tres `Darkest.exe` (los de
-  `_windows\win32`, `_windows\win64` y `_windowsnosteam\win32`, que el cooperativo no lanza): la primera vez que una App o un
-  `Instalar.bat` prepare una de ellas, los pondra al dia y apartara los viejos.
+  28-nov-2026 18:38): las raices A, P, Q y F del laboratorio tenian aun de la 25463639 los otros tres `Darkest.exe` (los de
+  `_windows\win32`, `_windows\win64` y `_windowsnosteam\win32`, que el cooperativo no lanza). La primera App o `Instalar.bat`
+  que prepara una de ellas los pone al dia y aparta los viejos (`Darkest.exe.<12 del SHA-256>`): F el 28-nov a las 19:46
+  (`humo_app`) y P a las 19:48 (`e2e_paquete`, cuya comprobacion «la App de Ana ve el juego LISTO antes de abrirlo» FALLA esa
+  primera vez porque la copia no lo estaba). A y Q siguen asi: Q se pondra al dia sola la proxima vez que la App de Beto de
+  `e2e_h5b` la prepare (esa prueba solo exige «LISTO antes de abrirlo» a la de Ana, P, que ya lo esta).
 
 ## [H4c] Las ordenes de mazmorra que faltaban (2026-10-16) — seccion «H4c» al final
 
