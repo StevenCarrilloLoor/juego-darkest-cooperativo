@@ -841,6 +841,8 @@ namespace DDCoop.Lanzador.Arnes
                     "a " + lado + " px, «sin confirmar» lleva el icono de «no se sabe» (no el de en curso)");
             }
 
+            SinResultadoDelUltimo(sesiones, a2, salida);   // [29-nov-2026, ronda 4] leve 4 de la ronda 3 del revisor
+
             // El contraste de lo nuevo (WCAG, luminancia relativa), con los colores del lienzo.
             var lz = Paleta.DelLienzo();
             foreach (var par in new[]
@@ -887,6 +889,47 @@ namespace DDCoop.Lanzador.Arnes
                         enlace.PerformClick();
                         Bombear();
                         NadaCortado(v, e.Nombre + " tras cerrar «Ver detalles» a zoom " + zz);
+                    }
+                }
+            }
+        }
+
+        /// <summary>[29-nov-2026, ronda 4] Leve 4 de la ronda 3 del revisor (latente): el ULTIMO paso terminado sin su «# resultado» tomaba el ✓
+        /// del tono Bien del titular, contaba para «Los 5 pasos están bien» y las comprobaciones lo dejaban pasar. Hoy el trabajo siempre lo
+        /// dice, asi que se prueba con sesiones REALES a las que se les quita esa linea (lo que pasaria si el trabajo se olvidara): el Listo de
+        /// la primera instalacion (b) sin «# resultado paso=5 comprobado» y el informe de --comprobar (a2) sin «# resultado paso=5 simulado».
+        /// A 96 y 144 ppp: lo que se ve sale del registro (LoQueSeVe, que ya no acepta «hecho y comprobado» ni «Los 5 pasos están bien» sin
+        /// su «comprobado»), el paso 5 no se pinta con ✓ y el Listo dice el numero real.</summary>
+        private static void SinResultadoDelUltimo(List<List<string>> sesiones, List<string> a2, string salida)
+        {
+            var b = sesiones.FirstOrDefault(s => Motivo(s) == "app-abierta" && s.Any(l => l.StartsWith("titular: Preparando", StringComparison.Ordinal)) &&
+                                                 Enumerable.Range(1, 5).All(n => s.Contains("# resultado paso=" + n + " comprobado")));
+            if (!Comprobar(b != null, "el registro trae la primera instalacion (b) con sus cinco «comprobado»")) return;
+            var casos = new[]
+            {
+                Tuple.Create(new Estado("SinResultado-listo", b.Where(l => l != "# resultado paso=5 comprobado").ToList(), -1), ""),
+                Tuple.Create(new Estado("SinResultado-informe", a2.Where(l => l != "# resultado paso=5 simulado").ToList(), -1), "Hecho,Hecho,Hecho,Simulado,SinConfirmar"),
+            };
+            foreach (var z in new[] { 1f, 1.5f })
+            {
+                int ppp = (int)Math.Round(96 * z);
+                foreach (var c in casos)
+                {
+                    var e = c.Item1;
+                    string et = e.Nombre + " a " + ppp + " ppp";
+                    using (var v = Reproducir(e, z, salida))
+                    {
+                        Bombear();
+                        Capturar(v, Path.Combine(salida, e.Nombre + "-" + ppp + ".png"));
+                        SeVe(e, v, et);
+                        NadaCortado(v, et);
+                        var t = Todos(v).OfType<TarjetaDePasos>().First();
+                        string pintados = t.Visible ? string.Join(",", t.EstadosPintados.Select(x => x.ToString()).ToArray()) : "";
+                        Comprobar(pintados == c.Item2, et + ": el paso 5 sin su «# resultado» no se pinta con ✓: «" + pintados + "»");
+                        var resumen = Todos(v).OfType<TextoSuelto>().FirstOrDefault(x => x.ConMarca && x.Visible);
+                        if (e.Nombre == "SinResultado-listo")
+                            Comprobar(resumen != null && resumen.Text == "4 de 5 pasos comprobados; 1 sin poder comprobarlo" && resumen.EstadoDeLaMarca == EstadoDelPaso.NoSeSabe,
+                                et + ": el Listo no dice «Los 5 pasos están bien»: «" + (resumen == null ? "" : resumen.Text) + "»");
                     }
                 }
             }

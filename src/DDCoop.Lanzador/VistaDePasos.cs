@@ -212,7 +212,8 @@ namespace DDCoop.Lanzador
 
         /// <summary>Los pasos con el estado que dice el TRABAJO: el de su resultado si lo dijo; si un paso ya acabo (empezo otro) y no lo
         /// dijo, «no se sabe» (no se afirma lo que nadie comprobo); el ultimo sin resultado, como <see cref="Filas(IList{string},bool,Tono)"/>
-        /// (en curso mientras trabaja; al terminar, por el tono del ultimo titular).</summary>
+        /// (en curso mientras trabaja; al terminar, por el tono del ultimo titular), salvo el ✓: [ronda 4] con tono Bien y sin su
+        /// «comprobado», «sin confirmar». Ningun paso lleva ✓ sin su «# resultado paso=N comprobado».</summary>
         public static List<FilaDePaso> Filas(IList<string> lineas, IDictionary<int, ResultadoDelPaso> resultados, bool terminado, Tono tonoFinal)
         {
             var filas = Filas(lineas, terminado, tonoFinal);
@@ -222,6 +223,14 @@ namespace DDCoop.Lanzador
                 ResultadoDelPaso r;
                 if (resultados.TryGetValue(filas[k].Numero, out r)) filas[k].Estado = EstadoDe(r);
                 else if (k < filas.Count - 1) filas[k].Estado = EstadoDelPaso.NoSeSabe;
+            }
+
+            // [29-nov-2026, ronda 4] Leve 4 de la ronda 3 del revisor: ningun paso con ✓ sin su «comprobado», tampoco el ultimo (sin
+            // resultado tomaba el ✓ del tono Bien del titular y contaba para «Los 5 pasos están bien»): el tono no comprueba nada.
+            foreach (var f in filas)
+            {
+                ResultadoDelPaso dicho;
+                if (f.Estado == EstadoDelPaso.Hecho && !(resultados.TryGetValue(f.Numero, out dicho) && dicho == ResultadoDelPaso.Comprobado)) f.Estado = EstadoDelPaso.SinConfirmar;
             }
 
             return filas;

@@ -217,12 +217,16 @@ namespace DDCoop.Lanzador.Probador
         }
 
         /// <summary>Lo que tiene que decir la tarjeta de cada paso segun ese trozo de registro: su resultado; si acabo (empezo otro) sin
-        /// resultado, «sin poder comprobarlo»; el ultimo sin resultado, «en curso» si no ha terminado o null (vale cualquiera: al terminar
-        /// lo decide el tono del titular, que no va al registro).</summary>
+        /// resultado, «sin poder comprobarlo»; el ultimo sin resultado, «en curso» si no ha terminado o null (al terminar lo decide el tono
+        /// del titular, que no va al registro: vale cualquiera MENOS «hecho y comprobado», ProblemaDeLosPasos). [29-nov-2026, ronda 4] Leve 4
+        /// de la ronda 3 del revisor: antes valia cualquiera, tambien el ✓; y en Listo (se cierra sola, tono Bien o Normal) ese ultimo
+        /// cuenta como «sin poder comprobarlo» para el resumen.</summary>
         private static List<string> Esperado(IList<string> registro, List<string[]> filas)
         {
             var res = Resultados(registro);
-            bool fin = registro.Any(l => l.StartsWith("# fin ", StringComparison.Ordinal));
+            string lineaFin = registro.FirstOrDefault(l => l.StartsWith("# fin ", StringComparison.Ordinal));
+            bool fin = lineaFin != null;
+            bool listo = fin && lineaFin.EndsWith(" cierre=solo", StringComparison.Ordinal);
             var r = new List<string>();
             for (int k = 0; k < filas.Count; k++)
             {
@@ -230,7 +234,7 @@ namespace DDCoop.Lanzador.Probador
                 string clave;
                 if (res.TryGetValue(n, out clave)) r.Add(Palabras(clave));
                 else if (k < filas.Count - 1) r.Add("sin poder comprobarlo");
-                else r.Add(fin ? null : "en curso");
+                else r.Add(fin ? (listo ? "sin poder comprobarlo" : null) : "en curso");
             }
 
             return r;
@@ -281,8 +285,10 @@ namespace DDCoop.Lanzador.Probador
                 var dichos = v.Accesible.Replace("\r\n", "\n").Split('\n').Select(l => LineaAccesible.Match(l)).ToList();
                 var esperado = Esperado(trozo, filas);
                 bool igual = dichos.Count == filas.Count && dichos.All(m => m.Success);
+                // [29-nov-2026, ronda 4] Mas estricta (leve 4 de la ronda 3 del revisor): donde vale «cualquiera» (el ultimo, terminado y sin
+                // resultado), ya no vale «hecho y comprobado»: ningun ✓ sin su «comprobado» en el registro.
                 for (int j = 0; j < filas.Count && igual; j++)
-                    igual = dichos[j].Groups[1].Value == filas[j][3] && (esperado[j] == null || dichos[j].Groups[2].Value == esperado[j]);
+                    igual = dichos[j].Groups[1].Value == filas[j][3] && (esperado[j] == null ? dichos[j].Groups[2].Value != "hecho y comprobado" : dichos[j].Groups[2].Value == esperado[j]);
                 if (igual)
                 {
                     problema = null;
@@ -290,7 +296,7 @@ namespace DDCoop.Lanzador.Probador
                 }
 
                 problema = "la tarjeta dice de sus pasos «" + Corto(string.Join(" | ", dichos.Select(m => m.Success ? m.Groups[1].Value + ": " + m.Groups[2].Value : "?").ToArray())) +
-                           "» y su registro dice «" + string.Join(" | ", filas.Select((f, j) => f[3] + ": " + (esperado[j] ?? "(cualquiera)")).ToArray()) + "»";
+                           "» y su registro dice «" + string.Join(" | ", filas.Select((f, j) => f[3] + ": " + (esperado[j] ?? "(cualquiera menos «hecho y comprobado»)")).ToArray()) + "»";
             }
 
             if (problema != null) return problema;
@@ -301,6 +307,12 @@ namespace DDCoop.Lanzador.Probador
             string fin = registro.FirstOrDefault(l => l.StartsWith("# fin ", StringComparison.Ordinal));
             bool listo = fin != null && fin.EndsWith(" cierre=solo", StringComparison.Ordinal);
             string resumen = ResumenEsperado(registro, total);
+            // [29-nov-2026, ronda 4] Mas estricta (leve 4 de la ronda 3 del revisor): «Los N pasos están bien» SOLO si el registro tiene los
+            // N «comprobado», aunque no se pueda calcular el resumen (antes, sin resumen, valia cualquier frase).
+            string todosBien = "Los " + total.ToString(CultureInfo.InvariantCulture) + " pasos están bien";
+            var dicho = Resultados(registro);
+            bool losN = Enumerable.Range(1, total).All(n => dicho.ContainsKey(n) && dicho[n] == "comprobado");
+            if (!losN && vistos.Any(v => v.Texto == todosBien)) return "ensena «" + todosBien + "» y su registro no tiene los " + total + " «comprobado»";
             var frase = new Regex("^(Los \\d+ pasos están bien|\\d+ de \\d+ pasos comprobados.*)$", RegexOptions.CultureInvariant);
             foreach (var v in vistos)
                 if (frase.IsMatch(v.Texto) && resumen != null && v.Texto != resumen)

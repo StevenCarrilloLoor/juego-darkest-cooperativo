@@ -3,6 +3,8 @@
 # [29-nov-2026] V13 a V21: lo que dice el trabajo de cada paso (leves 5 y 6 del revisor: el icono sale del "# resultado", no del orden).
 # Y una segunda familia, W1 a W9, sobre la VENTANA (Ventana.cs, Controles.cs, Lienzo.cs): cada uno tiene que hacer fallar la seccion 8
 # del arnes (lo que se pinta de cada paso), corrida con los registros de probar-lanzador: -Log y -LogRoto (si faltan, no se corre y se dice).
+# [29-nov-2026, ronda 4] V22-V23 y W10-W11: lo que encontro el revisor en su ronda 3 (leves 2 y 4). W11 rompe VistaDePasos.cs y lo tiene
+# que ver el ARNES (no las pruebas de logica): necesita los registros de una e2e de la ronda 4 (sesiones (b), (a2), (d2) y (d3)).
 param([string]$Repo, [string]$Salida, [string]$Log = '', [string]$LogRoto = '')
 $ErrorActionPreference = 'Stop'
 $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
@@ -34,7 +36,8 @@ $lista = @(
     @{ N = 'V20 cualquier clave se lee como fallo'; A = 'if (Clave(r) == m.Groups[2].Value) resultado = r;'; B = 'if (false) resultado = r;' },
     @{ N = 'V21 el resultado del ultimo paso no manda'; A = 'if (resultados.TryGetValue(filas[k].Numero, out r)) filas[k].Estado = EstadoDe(r);'; B = 'if (k < filas.Count - 1 && resultados.TryGetValue(filas[k].Numero, out r)) filas[k].Estado = EstadoDe(r);' },
     # [29-nov-2026, ronda 4] Lo que encontro el revisor en su ronda 3.
-    @{ N = 'V22 el Listo no dice cual no se pudo comprobar (leve 2)'; A = 'if (NoSeSabe(filas[k].Estado) && filas[k].Ultima.Length > 0) r.Add(filas[k].Ultima);'; B = 'if (false) r.Add(filas[k].Ultima);' }
+    @{ N = 'V22 el Listo no dice cual no se pudo comprobar (leve 2)'; A = 'if (NoSeSabe(filas[k].Estado) && filas[k].Ultima.Length > 0) r.Add(filas[k].Ultima);'; B = 'if (false) r.Add(filas[k].Ultima);' },
+    @{ N = 'V23 el ultimo paso sin resultado toma el check del titular (leve 4)'; A = 'if (f.Estado == EstadoDelPaso.Hecho && !(resultados.TryGetValue(f.Numero, out dicho) && dicho == ResultadoDelPaso.Comprobado)) f.Estado = EstadoDelPaso.SinConfirmar;'; B = 'if (false) f.Estado = EstadoDelPaso.SinConfirmar;' }
 )
 $muertos = 0
 $k = 0
@@ -67,7 +70,8 @@ $ventana = @(
     @{ N = 'W8 la marca del resumen siempre es la de hecho'; F = 'Ventana.cs'; A = '_resumenListo.EstadoDeLaMarca = VistaDePasos.MarcaDelResumen(filas, Trabajo.Pasos);'; B = '_resumenListo.EstadoDeLaMarca = EstadoDelPaso.Hecho;' },
     @{ N = 'W9 el nombre accesible no dice el estado del icono'; F = 'Controles.cs'; A = '.Append(VistaDePasos.Llano(f.Estado))'; B = '.Append(VistaDePasos.Llano(EstadoDelPaso.Hecho))' },
     # [29-nov-2026, ronda 4]
-    @{ N = 'W10 el Listo no ensena cual no se pudo comprobar (leve 2)'; F = 'Ventana.cs'; A = '_porQueListo[k].Visible = _porQueListo[k].Text.Length > 0;'; B = '_porQueListo[k].Visible = false;' }
+    @{ N = 'W10 el Listo no ensena cual no se pudo comprobar (leve 2)'; F = 'Ventana.cs'; A = '_porQueListo[k].Visible = _porQueListo[k].Text.Length > 0;'; B = '_porQueListo[k].Visible = false;' },
+    @{ N = 'W11 el ultimo paso sin resultado toma el check del titular (leve 4)'; F = 'VistaDePasos.cs'; A = 'if (f.Estado == EstadoDelPaso.Hecho && !(resultados.TryGetValue(f.Numero, out dicho) && dicho == ResultadoDelPaso.Comprobado)) f.Estado = EstadoDelPaso.SinConfirmar;'; B = 'if (false) f.Estado = EstadoDelPaso.SinConfirmar;' }
 )
 if ($Log -eq '' -or $LogRoto -eq '' -or -not (Test-Path -LiteralPath $Log) -or -not (Test-Path -LiteralPath $LogRoto)) {
     Write-Host "mutantes de la ventana: NO se corrieron (faltan -Log y -LogRoto, los registros de probar-lanzador)"

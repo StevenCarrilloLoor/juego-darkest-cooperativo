@@ -207,6 +207,22 @@ namespace DDCoop.Lanzador.Probador
             i.Comprobar(VistaDePasos.Resumen(VistaDePasos.Filas(cinco.Take(cinco.Count - 2).ToList(), cuatro, true, Tono.Bien), 5) == "4 de 5 pasos comprobados" && VistaDePasos.Resumen(new List<FilaDePaso>(), 5) == "",
                 "con cuatro pasos comprobados de cinco, el numero real; sin pasos, nada");
 
+            // [29-nov-2026, ronda 4] Leve 4 de la ronda 3 del revisor: ningun paso sale con ✓ sin su «# resultado … comprobado», tampoco el
+            // ULTIMO (antes, sin resultado, tomaba el ✓ del tono Bien del titular y contaba para «Los 5 pasos están bien»).
+            var sin5 = new Dictionary<int, ResultadoDelPaso>(todos);
+            sin5.Remove(5);
+            var fsin5 = VistaDePasos.Filas(cinco, sin5, true, Tono.Bien);
+            i.Comprobar(fsin5[4].Estado != EstadoDelPaso.Hecho && VistaDePasos.NoSeSabe(fsin5[4].Estado) && !VistaDePasos.TodosBien(fsin5, 5) &&
+                        VistaDePasos.Resumen(fsin5, 5) == "4 de 5 pasos comprobados; 1 sin poder comprobarlo" && VistaDePasos.MarcaDelResumen(fsin5, 5) == EstadoDelPaso.NoSeSabe,
+                "el ultimo paso terminado con tono Bien y SIN su «comprobado» no lleva ✓ ni cuenta para «Los 5 pasos están bien»: " + Estados(fsin5) + "; «" + VistaDePasos.Resumen(fsin5, 5) + "»");
+            var a2sin5 = new Dictionary<int, ResultadoDelPaso>(dichosA2);
+            a2sin5.Remove(5);
+            i.Comprobar(Estados(VistaDePasos.Filas(comprobar, a2sin5, true, Tono.Bien)) == "1:Hecho,2:Hecho,3:Hecho,4:Simulado,5:SinConfirmar",
+                "un informe (--comprobar, tono Bien) con el ultimo sin resultado: «sin confirmar», no ✓: " + Estados(VistaDePasos.Filas(comprobar, a2sin5, true, Tono.Bien)));
+            i.Comprobar(Estados(VistaDePasos.Filas(cinco, sin5, true, Tono.Mal)).EndsWith("5:Fallo", StringComparison.Ordinal) && Estados(VistaDePasos.Filas(cinco, sin5, true, Tono.Aviso)).EndsWith("5:Aviso", StringComparison.Ordinal) &&
+                        Estados(VistaDePasos.Filas(cinco, sin5, true, Tono.Normal)).EndsWith("5:SinConfirmar", StringComparison.Ordinal) && Estados(VistaDePasos.Filas(cinco, sin5, false, Tono.Normal)).EndsWith("5:EnCurso", StringComparison.Ordinal),
+                "sin resultado, el ultimo sigue diciendo fallo, falta algo, sin confirmar o en curso (ninguno es ✓)");
+
             // [29-nov-2026, ronda 4] Leve 2 de la ronda 3 del revisor: debajo del resumen, CUAL no se pudo comprobar y POR QUE: la ultima
             // linea de ese paso tal cual la dijo el trabajo (la de (d2), sin su .sha256); nunca la del ultimo paso (ya es la del Listo).
             const string sinSuSha = "Lo que no he podido comprobar: que el paquete sea el que preparó Steven (junto a él no estaba su «DDCoop-para-amigos-20261130.zip.sha256»).";
@@ -259,6 +275,18 @@ namespace DDCoop.Lanzador.Probador
             i.Comprobar(LoQueSeVe.ProblemaDelPorQue(listoQueDice("no lo sé"), regListo) == null && LoQueSeVe.ProblemaDelPorQue(listoQueDice("4 de 5 pasos comprobados; 1 sin poder comprobarlo"), regListo) != null &&
                         LoQueSeVe.ProblemaDelPorQue(listoQueDice("no lo s…"), regListo) != null,
                 "LoQueSeVe: el Listo con esa linea entera vale; sin ella, o recortada, no");
+
+            // [29-nov-2026, ronda 4] Leve 4 de la ronda 3 del revisor: la comprobacion de las pruebas (LoQueSeVe) ya no deja pasar el ✓ del
+            // ultimo paso sin su «comprobado» (antes, al terminar, valia «cualquiera»), ni «Los 5 pasos están bien» sin los cinco.
+            var regSin5 = regListo.Where(l => l != "# resultado paso=5 comprobado").Select(l => l.Replace("no-se-sabe", "comprobado")).ToList();   // Listo; 1 a 4 comprobados, el 5 sin resultado
+            i.Comprobar(LoQueSeVe.ProblemaDeLosPasos(listoQueDice("Los 5 pasos están bien"), regSin5, false, 5) != null &&
+                        LoQueSeVe.ProblemaDeLosPasos(listoQueDice("4 de 5 pasos comprobados; 1 sin poder comprobarlo"), regSin5, false, 5) == null &&
+                        LoQueSeVe.Problema(listoQueDice("4 de 5 pasos comprobados; 1 sin poder comprobarlo"), regSin5, false, 5) == null,
+                "LoQueSeVe: en Listo con el ultimo paso SIN su «comprobado», «Los 5 pasos están bien» no vale (antes valia cualquiera); «4 de 5 …; 1 sin poder comprobarlo», si");
+            var regInforme = new List<string>(reg) { "# fin codigo=0 motivo=comprobado-preparar cierre=persona" };   // el 3, el ultimo, sin resultado
+            i.Comprobar(LoQueSeVe.ProblemaDeLosPasos(tarjetaQueDice(accesible("sin poder comprobarlo", "hecho y comprobado")), regInforme, false, 5) != null &&
+                        LoQueSeVe.ProblemaDeLosPasos(tarjetaQueDice(accesible("sin poder comprobarlo", "sin confirmar")), regInforme, false, 5) == null,
+                "LoQueSeVe: al terminar, el ultimo paso sin resultado no puede decir «hecho y comprobado» (sin confirmar, si)");
 
             // Cada estado se dice con sus palabras (Narrador y pruebas), todas distintas.
             var palabras = Enum.GetValues(typeof(EstadoDelPaso)).Cast<EstadoDelPaso>().Select(e => VistaDePasos.Llano(e)).ToList();
