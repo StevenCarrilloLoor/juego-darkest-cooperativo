@@ -5,8 +5,8 @@ TRABAJOS GENERATIVOS (alli Defender no mira: regla 11 del CLAUDE.md global). SIN
 Que hace:
   [0] lab.py huella (51 ficheros, e3886ab2...) y lab.py estado (F no puede estar viva); puertos 34333/33333/34334; el paquete
       tiene que llevar al lado su huella de referencia (<zip>.sha256, de crear-paquete.ps1) y cuadrar con ella (no se cambia).
-  [1] compila el probador (herramientas\lanzador\Probador + src\DDCoop.Lanzador\Logica.cs) con el csc.exe de Windows y corre
-      sus pruebas de LOGICA; con -Mutantes, ademas, 14 copias ROTAS a proposito de Logica.cs: cada una tiene que hacer fallar
+  [1] compila el probador (herramientas\lanzador\Probador + src\DDCoop.Lanzador\Logica.cs y VistaDePasos.cs) con el csc.exe de
+      Windows y corre sus pruebas de LOGICA (y las de lo que ensena la ventana, 28-nov-2026); con -Mutantes, ademas, 16 copias ROTAS a proposito de Logica.cs: cada una tiene que hacer fallar
       las pruebas (la fuente no se toca: los mutantes son copias en la carpeta de la prueba).
   [2] el e2e (probador e2e): copia el lanzador y el paquete a <carpeta>\prueba\publica (hace de C:\Users\Public\Documents\
       Cooperativo Darkest) y usa <carpeta>\prueba\local\DDCoop como carpeta de trabajo (hace de %LOCALAPPDATA%\DDCoop):
@@ -19,7 +19,9 @@ Que hace:
       (c) la segunda vez va directo a la App; (i) con la App abierta: el lanzador no abre otra (la pide ver) y la App abierta otra
       vez a mano sale con 3 sin tocar nada; (d0) con la App vieja abierta y un zip mas nuevo, para y pide cerrarla; (d) con el zip
       mas nuevo de pega (otro nombre, mismo contenido) vuelve a instalar sin borrar la version anterior y la nueva HEREDA sus datos
-      (nombre, identidad) sin seguir enlaces ni copiar juego\raiz-espejo; (g) el fallo del instalador: que falla y UNA salida.
+      (nombre, identidad) sin seguir enlaces ni copiar juego\raiz-espejo; (g) el fallo del instalador: que falla y UNA salida;
+      [29-nov-2026] (d2) un paquete sin su .sha256 y (d3)-(d6) y (n2) los arranques siguientes (lo que no se pudo comprobar no
+      se da por comprobado).
       En cada caso compara lo que dijo la ventana (leida desde fuera con WM_GETTEXT) con su registro, y mira lo que quedo en disco.
   [3] al acabar: ningun proceso de la prueba vivo, huella intacta, F sin vivir; copia la evidencia a
       herramientas\lanzador\ejecuciones\<sello>\.
@@ -103,7 +105,11 @@ Decir "[0] Carpeta de la prueba (fuera de TRABAJOS GENERATIVOS): $Carpeta"
 
 # ---- [1] El probador y las pruebas de logica (y los mutantes) ---------------------------------------------------------------
 $logica = Join-Path $proyecto 'src\DDCoop.Lanzador\Logica.cs'
-$fuentesProbador = @((Join-Path $aqui 'Probador\Probador.cs'), (Join-Path $aqui 'Probador\PruebasDeLogica.cs'))
+$fuentesProbador = @((Join-Path $aqui 'Probador\Probador.cs'), (Join-Path $aqui 'Probador\PruebasDeLogica.cs'),
+    # [28-nov-2026] lo que ensena la ventana del lienzo (src\DDCoop.Lanzador\VistaDePasos.cs) y sus pruebas
+    (Join-Path $aqui 'Probador\PruebasDeLaVentana.cs'), (Join-Path $proyecto 'src\DDCoop.Lanzador\VistaDePasos.cs'),
+    # [29-nov-2026] lo que se VE sin abrir «Ver detalles» = lo que dice el registro (defecto 4 del revisor en contexto limpio)
+    (Join-Path $aqui 'Probador\LoQueSeVe.cs'))
 function Compilar-Probador([string]$salidaExe, [string]$logicaCs) {
     $a = @('/nologo', '/target:exe', '/platform:anycpu', '/codepage:65001', '/utf8output', '/warn:4', ('/out:' + $salidaExe),
         '/r:System.dll', '/r:System.Core.dll', '/r:System.Drawing.dll', '/r:System.IO.Compression.dll', '/r:System.IO.Compression.FileSystem.dll')
@@ -139,7 +145,10 @@ if ($Mutantes) {
         @{ N = 'M11 Diagnostico: corta tambien dentro de las comillas angulares'; R = @(, @('else if (c == ''.'' && dentro == 0 &&', 'else if (c == ''.'' &&')) },
         @{ N = 'M12 Contrato con la App: sin mayusculas'; R = @(, @('return c.ToUpperInvariant();', 'return c;')) },
         @{ N = 'M13 Herencia: sigue los enlaces'; R = @(, @('if (esEnlace) return true;', '')) },
-        @{ N = 'M14 Instalador: sin --desde-el-lanzador'; R = @(, @('s.Append(" --desde-el-lanzador");', '')) }
+        @{ N = 'M14 Instalador: sin --desde-el-lanzador'; R = @(, @('s.Append(" --desde-el-lanzador");', '')) },
+        # [29-nov-2026, ronda 4] lo que consta en instalado.txt de la huella (leve 3 de la ronda 3 del revisor)
+        @{ N = 'M15 instalado.txt: comprobada sin mirar la huella de referencia'; R = @(, @('comprobadaAlInstalar = instalada != null && referencia == instalada;', 'comprobadaAlInstalar = instalada != null;')) },
+        @{ N = 'M16 instalado.txt: una huella cortada a medias vale'; R = @(, @('"^[0-9A-Fa-f]{64}$"', '"^[0-9A-Fa-f]+$"')) }
     )
     $original = [IO.File]::ReadAllText($logica, [Text.Encoding]::UTF8)
     $dirMut = Join-Path $Carpeta 'mutantes'

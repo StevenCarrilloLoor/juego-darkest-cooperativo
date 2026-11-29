@@ -20,10 +20,20 @@ namespace DDCoop.Lanzador
         private const string Acceso = "«Cooperativo Darkest Dungeon»";
         private const string NombreDeLaMarca = "instalado.txt";
 
+        /// <summary>[28-nov-2026] Cuantos pasos numerados dice <see cref="Todo"/> («1. …» a «5. …»): la ventana ensena «Paso N de 5».
+        /// Si se anade o quita un paso, se cambia aqui tambien.</summary>
+        internal const int Pasos = 5;
+
         private readonly Opciones _op;
         private readonly IPantalla _p;
         private readonly string _junto;     // la carpeta del lanzador, donde estan los .zip
         private readonly string _carpeta;   // donde descomprime y deja su registro
+
+        // [29-nov-2026] Como acaba cada paso lo dice el trabajo (IPantalla.Resultado), no la ventana por el orden (leves 5 y 6 del revisor).
+        private int _paso;                                     // el paso empezado (si salta una excepcion en medio, ese ha fallado)
+        private readonly HashSet<int> _dichos = new HashSet<int>();
+        private bool _sinHuellaDeReferencia;                    // el paquete no traia su «.sha256»: no se pudo comprobar que es el de Steven
+        private string _huellaComprobada;                       // [ronda 4] la de su «.sha256», si cuadro con el paquete (va a «instalado.txt»)
 
         public Trabajo(Opciones op, IPantalla pantalla, string junto, string carpeta)
         {
@@ -42,6 +52,7 @@ namespace DDCoop.Lanzador
             catch (Exception ex)
             {
                 _p.Anotar("# excepcion " + ex.ToString().Replace("\r\n", " | "));
+                if (_paso > 0 && !_dichos.Contains(_paso)) Acabar(_paso, ResultadoDelPaso.Fallo);
                 _p.Titular("No se ha podido terminar", Tono.Mal);
                 _p.Indicar("Ha pasado algo que el lanzador no esperaba: " + ex.Message + "\r\n\r\nNo se ha borrado nada. Haz una foto de esta ventana y mándasela a Steven.");
                 _p.Terminar(1, "excepcion " + ex.GetType().Name, false);
@@ -62,18 +73,27 @@ namespace DDCoop.Lanzador
             AbrirLaApp(app);
         }
 
+        /// <summary>[29-nov-2026] El paso <paramref name="paso"/> acabo asi (a la ventana, que pinta su icono, y al registro).</summary>
+        private void Acabar(int paso, ResultadoDelPaso resultado)
+        {
+            _dichos.Add(paso);
+            _p.Resultado(paso, resultado);
+        }
+
         // ---- 1. Documentos ---------------------------------------------------------------------------------------------
 
         private bool Documentos()
         {
             _p.Decir("");
             _p.Decir("1. Tu carpeta Documentos");
+            _paso = 1;
             bool simulado = _op.SimularDocumentos != null;
             string valor = simulado ? _op.SimularDocumentos : LeerPersonal();
             string nota = simulado ? " [simulado con --simular-documentos]" : "";
             if (Logica.ValorSigueAlPerfil(valor))
             {
                 _p.Decir("   Bien: está en su sitio («" + Environment.ExpandEnvironmentVariables(valor) + "»)" + nota + ".");
+                Acabar(1, ResultadoDelPaso.Comprobado);
                 return true;
             }
 
@@ -81,14 +101,16 @@ namespace DDCoop.Lanzador
             if (valor == null)
             {
                 _p.Decir("   No lo sé: Windows no dice dónde guarda tu carpeta Documentos" + nota + ".");
-                _p.Titular("No sé dónde guarda Windows tu carpeta Documentos", Tono.Mal);
+                Acabar(1, ResultadoDelPaso.NoSeSabe);
+                _p.Titular("No sé dónde guarda Windows tu carpeta Documentos", Tono.Aviso);
                 porQue = "Windows no dice dónde guarda tu carpeta Documentos, que es donde Darkest Dungeon guarda tus partidas de siempre. " +
                          "Para no arriesgarlas, el cooperativo se juega desde otro usuario de Windows, el que creaste para el cooperativo: ";
             }
             else
             {
                 _p.Decir("   Está en «" + valor + "» (OneDrive u otra carpeta fija)" + nota + ".");
-                _p.Titular("Entra con tu otro usuario de Windows para jugar", Tono.Mal);
+                Acabar(1, ResultadoDelPaso.Falta);
+                _p.Titular("Entra con tu otro usuario de Windows para jugar", Tono.Aviso);
                 porQue = "Tu carpeta Documentos está en «" + valor + "». Darkest Dungeon guarda ahí tus partidas de siempre y, en este usuario " +
                          "de Windows, el cooperativo no puede separar las suyas. Por eso se juega desde otro usuario de Windows, el que creaste para el cooperativo: ";
             }
@@ -127,16 +149,19 @@ namespace DDCoop.Lanzador
         {
             _p.Decir("");
             _p.Decir("2. El programa de Microsoft que necesita el cooperativo (.NET Desktop Runtime 9)");
+            _paso = 2;
             string version = BuscarRuntime();
             string nota = _op.SimularRuntime != null ? " [simulado con --simular-runtime: solo miro «" + _op.SimularRuntime + "»]" : "";
             if (version != null)
             {
                 _p.Decir("   Bien: instalado (versión " + version + ")" + nota + ".");
+                Acabar(2, ResultadoDelPaso.Comprobado);
                 return true;
             }
 
             _p.Decir("   No está instalado" + nota + ".");
-            _p.Titular("Falta un programa gratuito de Microsoft", Tono.Mal);
+            Acabar(2, ResultadoDelPaso.Falta);
+            _p.Titular("Falta un programa gratuito de Microsoft", Tono.Aviso);
             _p.Indicar("El cooperativo necesita el «.NET Desktop Runtime 9» de Microsoft (es gratuito; los .NET 6, 8 o 10 no sirven para esto). " +
                        "Pulsa «Abrir la página de Microsoft» y, en la columna «.NET Desktop Runtime», elige Windows «x64» (el instalador). " +
                        "Ábrelo y sigue sus pasos. Después vuelve a hacer doble clic en " + Acceso + ".");
@@ -242,13 +267,15 @@ namespace DDCoop.Lanzador
             juego = null;
             _p.Decir("");
             _p.Decir("3. Darkest Dungeon en Steam");
+            _paso = 3;
             bool simulado = _op.SimularSteam != null;
             string nota = simulado ? " [simulado con --simular-steam]" : "";
             string steam = simulado ? Logica.Normalizar(_op.SimularSteam) : SteamDelRegistro();
             if (string.IsNullOrEmpty(steam) || !Directory.Exists(steam))
             {
                 _p.Decir("   No encuentro Steam" + (string.IsNullOrEmpty(steam) ? "" : " en «" + steam + "»") + nota + ".");
-                _p.Titular("No encuentro Steam en este PC", Tono.Mal);
+                Acabar(3, ResultadoDelPaso.Falta);
+                _p.Titular("No encuentro Steam en este PC", Tono.Aviso);
                 _p.Indicar("Para jugar hace falta Steam con Darkest Dungeon instalado. Instala Steam, entra con tu cuenta e instala Darkest Dungeon " +
                            "(y sus DLC si los tienes). Después vuelve a hacer doble clic en " + Acceso + ".");
                 _p.Terminar(1, "steam", false);
@@ -271,6 +298,8 @@ namespace DDCoop.Lanzador
                     juego = carpeta;
                     _p.Decir("   Bien: instalado en «" + carpeta + "»" +
                              (estado == EstadoDelJuego.Desconocido ? " (Steam no dice si está entero: lo comprueba el instalador)" : "") + nota + ".");
+                    // [29-nov-2026] Si Steam no dice si esta entero, no se sabe: no lleva ✓ (leve 5 del revisor).
+                    Acabar(3, estado == EstadoDelJuego.Desconocido ? ResultadoDelPaso.NoSeSabe : ResultadoDelPaso.Comprobado);
                     return true;
                 }
 
@@ -280,7 +309,8 @@ namespace DDCoop.Lanzador
             if (aMedias != null)
             {
                 _p.Decir("   Steam lo tiene a medias en «" + aMedias + "» (se está descargando o no terminó)" + nota + ".");
-                _p.Titular("Steam aún no ha terminado de instalar Darkest Dungeon", Tono.Mal);
+                Acabar(3, ResultadoDelPaso.Falta);
+                _p.Titular("Steam aún no ha terminado de instalar Darkest Dungeon", Tono.Aviso);
                 _p.Indicar("Espera a que Steam termine de descargarlo y vuelve a hacer doble clic en " + Acceso + ". " +
                            "Si la descarga está parada, pulsa «Instalar Darkest Dungeon en Steam».");
                 _p.Boton("Instalar Darkest Dungeon en Steam", Logica.InstalarEnSteam);
@@ -289,7 +319,8 @@ namespace DDCoop.Lanzador
             }
 
             _p.Decir("   No está en ninguna biblioteca de Steam (miré en «" + string.Join("», «", bibliotecas) + "»)" + nota + ".");
-            _p.Titular("Falta Darkest Dungeon", Tono.Mal);
+            Acabar(3, ResultadoDelPaso.Falta);
+            _p.Titular("Falta Darkest Dungeon", Tono.Aviso);
             _p.Indicar("No encuentro Darkest Dungeon en tus bibliotecas de Steam. Si Steam lo está descargando, espera a que termine. Si no, pulsa " +
                        "«Instalar Darkest Dungeon en Steam»: Steam te pregunta antes de instalar y te dice cuánto ocupa (si no lo tienes, te abre su " +
                        "tienda: comprarlo es decisión tuya). Instala también sus DLC si los tienes. Después vuelve a hacer doble clic en " + Acceso + ".");
@@ -337,6 +368,7 @@ namespace DDCoop.Lanzador
             app = null;
             _p.Decir("");
             _p.Decir("4. El cooperativo en este usuario de Windows");
+            _paso = 4;
             var zips = PaquetesJunto();
             List<string> incompletos;
             var preparados = PaquetesPreparados(out incompletos);
@@ -346,6 +378,8 @@ namespace DDCoop.Lanzador
                 {
                     string carpetaVieja = preparados[0];
                     _p.Decir("   No encuentro el paquete junto al lanzador, pero en este usuario ya hay uno preparado («" + Path.GetFileName(carpetaVieja) + "»): uso ese.");
+                    // [ronda 4] Su marca, su instalador y su App estan (PaquetesPreparados); que sea el de Steven, segun lo que conste.
+                    Acabar(4, HuellaDeLoPreparado(Path.Combine(carpetaVieja, NombreDeLaMarca), Path.GetFileName(carpetaVieja) + ".zip", false));
                     app = AppDe(BuscarPaquete(carpetaVieja));
                     return true;
                 }
@@ -354,6 +388,7 @@ namespace DDCoop.Lanzador
                 // y el lanzador acababa en «Ha pasado algo que no esperaba».
                 _p.Decir("   No hay ningún «" + Logica.PrefijoDelPaquete + "….zip» en «" + _junto + "»" +
                          (incompletos.Count > 0 ? "; y lo preparado en este usuario («" + string.Join("», «", incompletos) + "») está incompleto: le falta la App del cooperativo" : "") + ".");
+                Acabar(4, ResultadoDelPaso.Fallo);
                 _p.Titular("Falta el paquete del cooperativo", Tono.Mal);
                 _p.Indicar("No encuentro el paquete del cooperativo (un fichero «" + Logica.PrefijoDelPaquete + "….zip») junto a este lanzador, en «" + _junto +
                            "». Tiene que estar en la misma carpeta que el lanzador" +
@@ -373,6 +408,8 @@ namespace DDCoop.Lanzador
             if (yaInstalado != null && File.Exists(AppDe(yaInstalado)))
             {
                 _p.Decir("   Ya está preparado en este usuario (" + deQue + "): voy directo a la App.");
+                // [ronda 4] Su marca y su App estan; que sea el de Steven, segun lo que conste (leve 3 de la ronda 3 del revisor).
+                Acabar(4, HuellaDeLoPreparado(marca, zip.Nombre, true));
                 app = AppDe(yaInstalado);
                 return true;
             }
@@ -395,7 +432,8 @@ namespace DDCoop.Lanzador
                 _p.Decir("   La App del cooperativo de antes («" + Path.GetFileName(c) + "») está abierta: así no puedo preparar la nueva.");
                 if (!_op.Comprobar && !_op.FueraDePantalla) AppAbierta.PonerDelante(abierta);
                 if (!_op.Comprobar) AppAbierta.PedirQueSeVea(datosViejos);
-                _p.Titular("Cierra la App del cooperativo para poner la versión nueva", Tono.Mal);
+                Acabar(4, ResultadoDelPaso.Falta);
+                _p.Titular("Cierra la App del cooperativo para poner la versión nueva", Tono.Aviso);
                 _p.Indicar("La App del cooperativo está abierta" + (_op.Comprobar || _op.FueraDePantalla ? "" : " (te la he puesto delante)") + ". Ciérrala (si estás en una " +
                            "partida, sal de ella antes) y vuelve a hacer doble clic en " + Acceso + ": prepararé la versión nueva con tu nombre y tus datos. " +
                            "No se ha copiado ni cambiado nada.");
@@ -413,6 +451,7 @@ namespace DDCoop.Lanzador
                 if (problema != null)
                 {
                     _p.Decir("   " + problema);
+                    Acabar(4, ResultadoDelPaso.Fallo);
                     _p.Titular(motivo == "ruta-larga" ? "La carpeta del cooperativo tiene una ruta demasiado larga" : "El paquete del cooperativo está dañado", Tono.Mal);
                     _p.Indicar(problema + " No se ha copiado ni descomprimido nada. Avísale a Steven (mándale una foto de esta ventana).");
                     _p.Terminar(1, motivo, false);
@@ -424,8 +463,11 @@ namespace DDCoop.Lanzador
             {
                 _p.Decir("   [modo comprobar] Lo copiaría a «" + final + "», comprobaría su huella, lo descomprimiría" +
                          (anteriores.Count > 0 ? ", le pasaría los datos de la App de «" + otros[0] + "»" : "") + " y ejecutaría su instalador" + DestinosDichos() + ".");
+                Acabar(4, ResultadoDelPaso.Simulado);
                 _p.Decir("");
                 _p.Decir("5. Abriría la App del cooperativo.");
+                _paso = 5;
+                Acabar(5, ResultadoDelPaso.Simulado);
                 _p.Titular("Comprobación terminada: todo listo para preparar el cooperativo", Tono.Bien);
                 _p.Indicar("No se ha descomprimido, instalado ni abierto nada (modo comprobar).");
                 _p.Terminar(0, "comprobado-preparar", false);
@@ -451,6 +493,7 @@ namespace DDCoop.Lanzador
                 if (paquete == null)
                 {
                     _p.Decir("   En «" + final + "» no está el instalador del cooperativo: la carpeta está incompleta.");
+                    Acabar(4, ResultadoDelPaso.Fallo);
                     _p.Titular("El paquete preparado está incompleto", Tono.Mal);
                     _p.Indicar("La carpeta «" + final + "» está incompleta. No la borro: cámbiale el nombre (por ejemplo, añade «-vieja» al final) y vuelve a " +
                                "hacer doble clic en " + Acceso + ". Si no sabes hacerlo, avísale a Steven.");
@@ -460,6 +503,18 @@ namespace DDCoop.Lanzador
 
                 HeredarDatos(paquete, anteriores);
                 if (!Instalar(paquete, juego, marca, zip.Nombre, huella ?? Sha256(Path.Combine(_junto, zip.Nombre)))) return false;
+                if (_sinHuellaDeReferencia)
+                {
+                    // [29-nov-2026] Instalado, pero sin su «.sha256» no se sabe si el paquete es el de Steven: ese paso no lleva ✓ y lo dice
+                    // con palabras en su ultima linea (la que se ve en la tarjeta, entera).
+                    _p.Decir("   Lo que no he podido comprobar: que el paquete sea el que preparó Steven (junto a él no estaba su «" + zip.Nombre + ".sha256»).");
+                    Acabar(4, ResultadoDelPaso.NoSeSabe);
+                }
+                else
+                {
+                    Acabar(4, ResultadoDelPaso.Comprobado);
+                }
+
                 app = AppDe(paquete);
                 return true;
             }
@@ -487,6 +542,7 @@ namespace DDCoop.Lanzador
             {
                 _p.Decir("   Junto al paquete no está su huella de referencia («" + nombreZip + ".sha256»): no puedo compararlo con el que preparó Steven, así que sigo sin esa comprobación.");
                 _p.Anotar("# huella de referencia: no hay");
+                _sinHuellaDeReferencia = true;
                 return true;
             }
 
@@ -496,6 +552,7 @@ namespace DDCoop.Lanzador
             if (referencia != null && string.Equals(referencia, huella, StringComparison.Ordinal))
             {
                 _p.Decir("   Huella del paquete comprobada: es la misma que la de su «.sha256» (" + Logica.HuellaCorta(huella) + ").");
+                _huellaComprobada = referencia;
                 return true;
             }
 
@@ -504,11 +561,48 @@ namespace DDCoop.Lanzador
                 : "La huella del paquete «" + nombreZip + "» (" + Logica.HuellaCorta(huella) + ") no es la de su «.sha256» (" + Logica.HuellaCorta(referencia) +
                   "): la copia puede haber llegado incompleta o dañada.";
             _p.Decir("   " + que);
+            Acabar(4, ResultadoDelPaso.Fallo);
             _p.Titular("El paquete del cooperativo no es el que preparó Steven", Tono.Mal);
             _p.Indicar(que + " No se ha copiado ni descomprimido nada. " + MandaleElRegistro());
             _p.Boton("Abrir la carpeta del registro", _carpeta);
             _p.Terminar(1, referencia == null ? "huella-ilegible" : "huella-distinta", false);
             return false;
+        }
+
+        /// <summary>[29-nov-2026, ronda 4] Leve 3 de la ronda 3 del revisor: lo que «no se sabe» no se recordaba entre arranques. Con un
+        /// paquete ya preparado («Ya está preparado…» o, sin el zip junto al lanzador, «uso ese»), el paso 4 es «comprobado» solo si consta
+        /// que su huella se comprobo: o lo dejo escrito la instalacion en su marca (Logica.HuellaInstalada), o se comprueba AHORA, si junto
+        /// al lanzador esta su «.sha256», contra la huella de lo que se instalo (lo dice con la misma linea que al instalar). Si no, «no se
+        /// sabe» y lo dice con la misma linea que la primera vez. Una instalacion de una entrega anterior (sin esa constancia) va igual:
+        /// comprobada si su «.sha256» cuadra ahora; si no, «no se sabe». Solo lee: no escribe nada.</summary>
+        private ResultadoDelPaso HuellaDeLoPreparado(string marca, string nombreZip, bool zipJunto)
+        {
+            bool alInstalar;
+            string instalada = Logica.HuellaInstalada(LeerTexto(marca), out alInstalar);
+            if (alInstalar) return ResultadoDelPaso.Comprobado;
+            string fichero = Path.Combine(_junto, nombreZip + ".sha256");
+            string porQue;
+            if (!File.Exists(fichero))
+            {
+                porQue = zipJunto ? "junto a él no estaba su «" + nombreZip + ".sha256»" : "ni él ni su «" + nombreZip + ".sha256» están junto al lanzador";
+            }
+            else
+            {
+                string referencia = Logica.HuellaDeReferencia(LeerTexto(fichero));
+                _p.Anotar("# huella de referencia=" + (referencia ?? "(ilegible)") + " instalado=" + (instalada ?? "(no consta)"));
+                if (referencia != null && string.Equals(referencia, instalada, StringComparison.Ordinal))
+                {
+                    _p.Decir("   Huella del paquete comprobada: es la misma que la de su «.sha256» (" + Logica.HuellaCorta(referencia) + ").");
+                    return ResultadoDelPaso.Comprobado;
+                }
+
+                porQue = referencia == null ? "su «" + nombreZip + ".sha256» no se puede leer"
+                    : instalada == null ? "no consta la huella de lo que se instaló"
+                    : "su «" + nombreZip + ".sha256» no es la huella de lo que se instaló";
+            }
+
+            _p.Decir("   Lo que no he podido comprobar: que el paquete sea el que preparó Steven (" + porQue + ").");
+            return ResultadoDelPaso.NoSeSabe;
         }
 
         /// <summary>[20-oct-2026] Una version nueva hereda «app\datos» de la ultima instalada (su app.json con el nombre y el ultimo
@@ -717,6 +811,7 @@ namespace DDCoop.Lanzador
             if (!string.Equals(h1, h2, StringComparison.Ordinal))
             {
                 _p.Decir("   La copia no ha salido igual que el original (huellas " + Logica.HuellaCorta(h1) + " y " + Logica.HuellaCorta(h2) + ").");
+                Acabar(4, ResultadoDelPaso.Fallo);
                 _p.Titular("La copia del paquete ha salido mal", Tono.Mal);
                 _p.Indicar("Vuelve a hacer doble clic en " + Acceso + ": lo intenta otra vez en otra carpeta (no se borra nada). Si vuelve a pasar, el disco " +
                            "puede estar lleno o el paquete dañado: avísale a Steven.");
@@ -737,6 +832,7 @@ namespace DDCoop.Lanzador
             if (hay != esperados)
             {
                 _p.Decir("   Descomprimidos " + hay + " ficheros de " + esperados + ".");
+                Acabar(4, ResultadoDelPaso.Fallo);
                 _p.Titular("No se ha podido descomprimir el paquete entero", Tono.Mal);
                 _p.Indicar("Han salido " + hay + " ficheros de los " + esperados + " del paquete. Vuelve a hacer doble clic en " + Acceso +
                            " (no se borra nada). Si vuelve a pasar, avísale a Steven.");
@@ -802,10 +898,16 @@ namespace DDCoop.Lanzador
             _p.Anotar("# instalador codigo=" + codigo);
             if (codigo == 0)
             {
-                File.WriteAllText(marca,
+                // [29-nov-2026, ronda 4] Leve 3 de la ronda 3 del revisor: la marca deja constancia de si la huella se comprobo con su
+                // «.sha256» («huella de referencia=<huella>» o «=no había»), para que los arranques siguientes («Ya está preparado…») no den
+                // por comprobado un paquete que nunca se comprobo (Logica.HuellaInstalada). Se escribe aparte y se renombra: un corte a
+                // medias no deja una marca a medias.
+                string aMedias = marca + ".a-medias";
+                File.WriteAllText(aMedias,
                     "Instalado por el lanzador del cooperativo el " + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture) + "\r\n" +
                     "paquete=" + nombreZip + "\r\n" +
                     "sha256=" + huella + "\r\n" +
+                    "huella de referencia=" + (_huellaComprobada != null && string.Equals(_huellaComprobada, huella, StringComparison.Ordinal) ? _huellaComprobada : "no había") + "\r\n" +
                     "carpeta=" + paquete + "\r\n" +
                     "app=" + AppDe(paquete) + "\r\n" +
                     "juego=" + juego + "\r\n" +
@@ -813,6 +915,8 @@ namespace DDCoop.Lanzador
                     "usuario=" + (_op.DestinoUsuario ?? "(el del instalador)") + "\r\n" +
                     "usuario de Windows=" + Environment.UserName + "\r\n",
                     new UTF8Encoding(false));
+                if (File.Exists(marca)) File.Replace(aMedias, marca, null);   // la de un intento anterior al que le faltaba la App
+                else File.Move(aMedias, marca);
                 _p.Decir("   Instalado. La próxima vez, " + Acceso + " del escritorio va directo a la App.");
                 return true;
             }
@@ -822,6 +926,7 @@ namespace DDCoop.Lanzador
             // linea entera sigue en la lista de arriba y en el registro) y UNA salida, mandarle a Steven el registro con su ruta exacta.
             List<string> aspas;
             lock (salida) aspas = Logica.LineasConAspa(salida.ToString());
+            Acabar(4, ResultadoDelPaso.Fallo);
             _p.Titular("No se ha podido instalar el cooperativo", Tono.Mal);
             _p.Indicar((aspas.Count > 0
                            ? "Lo que falla, según el instalador:\r\n" + string.Join("\r\n", aspas.Select(a => "✗ " + Logica.Diagnostico(a)).ToArray())
@@ -837,11 +942,13 @@ namespace DDCoop.Lanzador
 
         private void AbrirLaApp(string app)
         {
+            _paso = 5;
             _p.Decir("");
             if (app == null || !File.Exists(app))
             {
                 // [20-oct-2026] Antes CreateProcess fallaba y salia «Ha pasado algo que el lanzador no esperaba».
                 _p.Decir("5. No encuentro la App del cooperativo («" + (app ?? "?") + "»).");
+                Acabar(5, ResultadoDelPaso.Fallo);
                 _p.Titular("Falta la App del cooperativo", Tono.Mal);
                 _p.Indicar("La carpeta del cooperativo de este usuario está incompleta: le falta la App («" + (app ?? "?") + "»). No la borro. " + MandaleElRegistro());
                 _p.Boton("Abrir la carpeta del registro", _carpeta);
@@ -859,6 +966,7 @@ namespace DDCoop.Lanzador
                 if (_op.Comprobar)
                 {
                     _p.Decir("5. La App del cooperativo ya está abierta: la pondría delante.");
+                    Acabar(5, ResultadoDelPaso.Simulado);
                     _p.Titular("Comprobación terminada: la App ya está abierta", Tono.Bien);
                     _p.Indicar("La App del cooperativo ya está abierta en este usuario. No se ha tocado nada (modo comprobar).");
                     _p.Terminar(0, "comprobado-abierta", false);
@@ -869,6 +977,7 @@ namespace DDCoop.Lanzador
                 AppAbierta.PedirQueSeVea(datos);
                 _p.Decir("5. La App del cooperativo ya estaba abierta: " + (_op.FueraDePantalla ? "le he pedido que se vea (sin ponerla delante: --fuera-de-pantalla)." : "te la pongo delante.") +
                          " Esta ventana se cierra sola.");
+                Acabar(5, ResultadoDelPaso.Comprobado);   // la vio abierta y se lo pidio
                 _p.Titular("Listo: la App del cooperativo ya estaba abierta", Tono.Bien);
                 _p.Terminar(0, "app-ya-abierta", true);
                 return;
@@ -877,6 +986,7 @@ namespace DDCoop.Lanzador
             if (_op.Comprobar)
             {
                 _p.Decir("5. Abriría la App del cooperativo («" + app + "»).");
+                Acabar(5, ResultadoDelPaso.Simulado);
                 _p.Titular("Comprobación terminada: todo listo", Tono.Bien);
                 _p.Indicar("Ya está preparado en este usuario: con doble clic se abriría la App. No se ha abierto nada (modo comprobar).");
                 _p.Terminar(0, "comprobado-abrir", false);
@@ -901,12 +1011,14 @@ namespace DDCoop.Lanzador
                         {
                             // Otra App con estos datos se abrio a la vez (p. ej. con «Abrir el cooperativo.bat»): esta la puso delante y se cerro.
                             _p.Decir("   Ya había otra App del cooperativo abierta con tus datos: se ha puesto delante. Esta ventana se cierra sola.");
+                            Acabar(5, ResultadoDelPaso.Comprobado);
                             _p.Titular("Listo: la App del cooperativo ya estaba abierta", Tono.Bien);
                             _p.Terminar(0, "app-ya-abierta", true);
                             return;
                         }
 
                         _p.Decir("   Se ha cerrado nada más abrirse (código " + c + ").");
+                        Acabar(5, ResultadoDelPaso.Fallo);
                         _p.Titular("La App del cooperativo no se ha abierto", Tono.Mal);
                         _p.Indicar("La App se ha cerrado nada más abrirse (código " + c + "). Su registro está en «" +
                                    Path.Combine(Path.GetDirectoryName(app), "datos", "diagnostico", "app.log") +
@@ -919,6 +1031,7 @@ namespace DDCoop.Lanzador
                     {
                         _p.Anotar("# app ventana en " + reloj.Elapsed.TotalSeconds.ToString("0.0", CultureInfo.InvariantCulture) + " s");
                         _p.Decir("   Abierta. Esta ventana se cierra sola.");
+                        Acabar(5, ResultadoDelPaso.Comprobado);   // su ventana se ve
                         _p.Titular("Listo: la App del cooperativo está abierta", Tono.Bien);
                         _p.Terminar(0, "app-abierta", true);
                         return;
@@ -928,6 +1041,7 @@ namespace DDCoop.Lanzador
                 }
 
                 _p.Decir("   Sigue abriéndose (tarda más de lo normal). Esta ventana se cierra sola; si la App no aparece, haz una foto de esta ventana y mándasela a Steven.");
+                Acabar(5, ResultadoDelPaso.NoSeSabe);   // no se vio su ventana: no se sabe si se abrio
                 _p.Titular("La App del cooperativo se está abriendo…", Tono.Normal);
                 _p.Terminar(0, "app-lenta", true);
             }

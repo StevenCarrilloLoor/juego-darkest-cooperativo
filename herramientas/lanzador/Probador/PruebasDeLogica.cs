@@ -120,6 +120,24 @@ namespace DDCoop.Lanzador.Probador
                         Logica.HuellaDeReferencia(null) == null && Logica.HuellaDeReferencia(new string('z', 64)) == null && Logica.HuellaDeReferencia("hola " + h) == null,
                 "lo que no empieza por 64 cifras hexadecimales no es una huella (ni 63, ni 65, ni letras de fuera)");
 
+            // [29-nov-2026, ronda 4] Lo que dice «instalado.txt» de la huella de lo instalado (leve 3 de la ronda 3 del revisor: lo que
+            // «no se sabe» no se recordaba entre arranques). Comprobada SOLO con «huella de referencia=» igual a «sha256=», las dos enteras.
+            const string cabeza = "Instalado por el lanzador del cooperativo el 2026-11-29 03:00:00\r\npaquete=DDCoop-para-amigos-20261130.zip\r\nsha256=" + h + "\r\n";
+            bool comprobada;
+            string inst = Logica.HuellaInstalada(cabeza + "huella de referencia=" + h + "\r\ncarpeta=x\r\n", out comprobada);
+            i.Comprobar(inst == h && comprobada, "«instalado.txt» con «huella de referencia=» igual a la del paquete instalado: comprobada al instalar");
+            bool c2, c3, c4, c5, c6, c7;
+            string i2 = Logica.HuellaInstalada(cabeza + "huella de referencia=no había\r\ncarpeta=x\r\n", out c2);
+            string i3 = Logica.HuellaInstalada(cabeza + "carpeta=x\r\n", out c3);
+            Logica.HuellaInstalada(cabeza + "huella de referencia=" + h.Replace('A', 'B') + "\r\n", out c4);
+            Logica.HuellaInstalada(cabeza + "huella de referencia=" + h.Substring(0, 20), out c5);
+            string i6 = Logica.HuellaInstalada("Instalado…\r\nsha256=" + h.Substring(0, 30), out c6);
+            string i7 = Logica.HuellaInstalada(null, out c7);
+            i.Comprobar(i2 == h && !c2 && i3 == h && !c3 && !c4 && !c5 && i6 == null && !c6 && i7 == null && !c7,
+                "no cuenta como comprobada: «no había», una instalacion de antes (sin la linea), otra huella, una linea cortada a medias; con «sha256=» cortado no consta la huella");
+            string i8 = Logica.HuellaInstalada(cabeza.Replace(h, h.ToLowerInvariant()) + "huella de referencia=" + h + "  \r\n", out comprobada);
+            i.Comprobar(i8 == h && comprobada, "en minusculas o con espacios detras, la misma huella");
+
             // Lo que falla segun el instalador: la primera frase de su linea con aspa.
             i.Comprobar(Logica.Diagnostico("  \u2717 A la carpeta \u00ABapp\u00BB del paquete (\u00ABC:\\x\\app\u00BB) le faltan ficheros: DDCoop.App.dll. Viene dentro del paquete: vuelve a descomprimir.") ==
                         "A la carpeta \u00ABapp\u00BB del paquete (\u00ABC:\\x\\app\u00BB) le faltan ficheros: DDCoop.App.dll.", "el diagnostico: hasta el primer punto y aparte, sin la aspa ni los arreglos");
