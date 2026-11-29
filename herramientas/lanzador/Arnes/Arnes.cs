@@ -73,6 +73,16 @@ namespace DDCoop.Lanzador.Arnes
                 return _fallos == 0 ? 0 : 1;
             }
 
+            // [29-nov-2026, ronda 4] «solo-volver»: solo la seccion 10 (cerrar «Ver detalles» con letra enorme), para probarla rapido.
+            if (args.Length > 4 && args[4] == "solo-volver")
+            {
+                VolverDeLosDetalles(sesiones, salida);
+                Decir("");
+                Decir("RESULTADO: " + (_fallos == 0 ? "BIEN" : "MAL") + " (" + _oks + " comprobaciones, " + _fallos + " fallos; solo la seccion 10)");
+                _informe.Dispose();
+                return _fallos == 0 ? 0 : 1;
+            }
+
             var instalacion = sesiones.First(s => s.Any(l => l.StartsWith("titular: Preparando", StringComparison.Ordinal)) && Motivo(s) == "app-abierta");
             int copiando = instalacion.FindIndex(l => l.StartsWith("paso:    Copiando el paquete a", StringComparison.Ordinal));
             var estados = new List<Estado>
@@ -199,6 +209,11 @@ namespace DDCoop.Lanzador.Arnes
             Decir("");
             Decir("--- «Ver detalles» con letra grande: se lee sin desplazar dos cosas a la vez (ronda 2 del revisor) ---");
             DetallesConLetraGrande(estados, salida);
+
+            // 10. [29-nov-2026, ronda 4] Leve 1 de la ronda 3 del revisor: cerrar «Ver detalles» con letra enorme dejaba el cuerpo desplazado.
+            Decir("");
+            Decir("--- cerrar «Ver detalles» devuelve el cuerpo a donde estaba (ronda 3 del revisor, leve 1) ---");
+            VolverDeLosDetalles(sesiones, salida);
 
             Decir("");
             Decir("RESULTADO: " + (_fallos == 0 ? "BIEN" : "MAL") + " (" + _oks + " comprobaciones, " + _fallos + " fallos)");
@@ -851,6 +866,84 @@ namespace DDCoop.Lanzador.Arnes
                     }
                 }
             }
+        }
+
+        /// <summary>[29-nov-2026, ronda 4] Seccion 10. Leve 1 de la ronda 3 del revisor (su caso E): a zoom 4,5 en OneDrive, abrir y cerrar
+        /// «Ver detalles» dejaba el cuerpo desplazado 461 px (el titular fuera de la vista y el recuadro cortado abajo). Con las sesiones
+        /// reales que lo recorren (OneDrive, FaltaJuego y juego-a-medias) a zoom 1, 2,25, 3,375 y 4,5: (a) abrirlos y cerrarlos con el
+        /// enlace deja el cuerpo donde estaba y el titular a la vista (donde de verdad esta: RectangleToScreen); (b) si la persona lo habia
+        /// bajado del todo, al cerrarlos vuelve abajo; (c) abiertos mientras trabaja, el final que los cierra (Indicar y Terminar) deja el
+        /// titular a la vista.</summary>
+        private static void VolverDeLosDetalles(List<List<string>> sesiones, string salida)
+        {
+            foreach (var motivo in new[] { "documentos", "juego", "juego-a-medias" })
+            {
+                var s = sesiones.FirstOrDefault(x => Motivo(x) == motivo);
+                string nombre = motivo == "documentos" ? "OneDrive" : motivo == "juego" ? "FaltaJuego" : "juego-a-medias";
+                if (!Comprobar(s != null, "el registro trae la sesion «" + motivo + "» (" + nombre + ")")) continue;
+                var e = new Estado(nombre, s, -1);
+                int ultimoTitular = s.FindLastIndex(l => l.StartsWith("titular: ", StringComparison.Ordinal));
+                foreach (var z in new[] { 1f, 2.25f, 3.375f, 4.5f })
+                {
+                    string zz = z.ToString("0.###", CultureInfo.InvariantCulture);
+                    using (var v = Reproducir(e, z, salida))
+                    {
+                        Bombear();
+                        var enlace = Todos(v).OfType<BotonLienzo>().First(b => b.Clase == ClaseDeBoton.Enlace);
+                        var cuerpo = Todos(v).OfType<CuerpoDesplazable>().First();
+                        var titular = Todos(v).OfType<Titular>().First();
+                        var marco = Todos(v).OfType<MarcoDelDetalle>().First();
+                        int antes = -cuerpo.AutoScrollPosition.Y;
+                        bool titularAntes = ALaVistaEnElCuerpo(titular, cuerpo);
+                        enlace.PerformClick();
+                        Bombear();
+                        int abierto = -cuerpo.AutoScrollPosition.Y;
+                        bool abiertos = marco.Visible;
+                        enlace.PerformClick();
+                        Bombear();
+                        int cerrado = -cuerpo.AutoScrollPosition.Y;
+                        bool titularDespues = ALaVistaEnElCuerpo(titular, cuerpo);
+                        Comprobar(abiertos && !marco.Visible && cerrado == antes && titularAntes && titularDespues,
+                            nombre + " a zoom " + zz + ": abrir y cerrar «Ver detalles» (cuerpo desplazable=" + cuerpo.AutoScroll + "): desplazado " + antes + " -> abierto " + abierto + " -> cerrado " + cerrado +
+                            "; titular a la vista antes=" + titularAntes + ", despues=" + titularDespues);
+                        NadaCortado(v, nombre + " tras abrir y cerrar «Ver detalles» a zoom " + zz);
+                        Capturar(v, Path.Combine(salida, "volver-de-detalles-" + nombre + "-zoom" + zz + ".png"));
+                        if (cuerpo.AutoScroll)
+                        {
+                            cuerpo.AutoScrollPosition = new Point(0, 100000);   // la persona lo baja del todo con la rueda
+                            Bombear();
+                            int abajo = -cuerpo.AutoScrollPosition.Y;
+                            enlace.PerformClick();
+                            Bombear();
+                            enlace.PerformClick();
+                            Bombear();
+                            int otraVez = -cuerpo.AutoScrollPosition.Y;
+                            Comprobar(abajo > 0 && otraVez == abajo, nombre + " a zoom " + zz + ": bajado del todo (" + abajo + "), abrir y cerrar «Ver detalles» lo deja ahi (" + otraVez + ")");
+                        }
+                    }
+
+                    using (var v = Reproducir(e, z, salida, ultimoTitular))
+                    {
+                        Bombear();
+                        var cuerpo = Todos(v).OfType<CuerpoDesplazable>().First();
+                        var titular = Todos(v).OfType<Titular>().First();
+                        var marco = Todos(v).OfType<MarcoDelDetalle>().First();
+                        bool aLaVista = ALaVistaEnElCuerpo(titular, cuerpo);
+                        Comprobar(!marco.Visible && aLaVista, nombre + " a zoom " + zz + ": con «Ver detalles» abierto mientras trabaja, al terminar (la explicacion a la vista): desplazado " +
+                                                             (-cuerpo.AutoScrollPosition.Y) + ", titular a la vista=" + aLaVista);
+                        if (z == 4.5f) Capturar(v, Path.Combine(salida, "volver-de-detalles-al-terminar-" + nombre + "-zoom" + zz + ".png"));
+                    }
+                }
+            }
+        }
+
+        /// <summary>El control se ve ENTERO dentro de lo que se ve del cuerpo (rectangulos de pantalla de verdad: RectangleToScreen).</summary>
+        private static bool ALaVistaEnElCuerpo(Control c, CuerpoDesplazable cuerpo)
+        {
+            if (!c.Visible || !c.IsHandleCreated) return false;
+            var visto = cuerpo.RectangleToScreen(cuerpo.ClientRectangle);
+            var r = c.RectangleToScreen(c.ClientRectangle);
+            return visto.Contains(r);
         }
 
         /// <summary>[29-nov-2026] El icono PINTADO de cada paso de la tarjeta (y la marca del resumen) es, pixel a pixel, el de su estado.</summary>

@@ -497,8 +497,15 @@ namespace DDCoop.Lanzador
 
         // ---- Que se ve en cada estado ---------------------------------------------------------------------------------------
 
+        /// <summary>[29-nov-2026, ronda 4] Cuanto estaba desplazado el cuerpo al abrir «Ver detalles»: al cerrarlos (con el enlace, o porque
+        /// llega la indicacion o se termina) vuelve ahi. Leve 1 de la ronda 3 del revisor: a zoom 4,5 en OneDrive, abrirlos desplazaba el
+        /// cuerpo 461 px para poner el marco a la vista y, al cerrarlos, se quedaba asi (el titular fuera de la vista y el recuadro cortado).</summary>
+        private int _desplazadoAntesDeLosDetalles;
+        private bool _detallesPuestos;   // lo que dejo puesto el ultimo Actualizar (los detalles a la vista o no)
+
         private void CambiarVista()
         {
+            if (!_verDetalles) _desplazadoAntesDeLosDetalles = _cuerpo.AutoScroll ? -_cuerpo.AutoScrollPosition.Y : 0;
             _verDetalles = !_verDetalles;
             Actualizar();
             if (_verDetalles) AlFinalDeLaLista();
@@ -515,6 +522,8 @@ namespace DDCoop.Lanzador
             foreach (var l in _lineas)
                 if (l.Trim().Length > 0) hayPasos = true;
             if (listo || (_terminado && !hayPasos)) _verDetalles = false;
+            bool vuelveDeLosDetalles = _detallesPuestos && !_verDetalles;   // [ronda 4] se cierran ahora: el cuerpo, a donde estaba
+            _detallesPuestos = _verDetalles;
 
             _tarjeta.Poner(filas);
             _indicacion.Aspecto = _aspecto;
@@ -543,6 +552,7 @@ namespace DDCoop.Lanzador
             if (animar && !_reloj.Enabled) _reloj.Start();
             if (!animar && _reloj.Enabled) _reloj.Stop();
             Maquetar();
+            if (vuelveDeLosDetalles && _cuerpo.AutoScroll) _cuerpo.AutoScrollPosition = new Point(0, _desplazadoAntesDeLosDetalles);
         }
 
         private static void Colocar(Control c, Rectangle visual, int margen)
