@@ -202,7 +202,7 @@ alto, los colores son los del tema de Windows (Window, WindowText, Highlight, Hi
 - MEDIDO (29-nov-2026, 04:03, tras la ronda 4, con el .exe compilado del código que lleva el arreglo de «Tras la ronda 4»; SHA-256
   `7565DF8D8F33654A4BFCEE52FC30FE52CA807322F69A6C7D291BA079D742F7E8`): compilación con 0 avisos y 0 errores; lógica 124 / 0 y 16 de
   16 mutantes de `Logica.cs` muertos; e2e 456 / 0 en `%TEMP%` (ningún proceso vivo, ningún puerto nuevo, F sin vivir, huella real
-  `e3886ab2…0b70` con 51 ficheros antes y después; evidencia en `ejecuciones61129-040340`); arnés con esos registros y el
+  `e3886ab2…0b70` con 51 ficheros antes y después; evidencia en `ejecuciones\20261129-040340`); arnés con esos registros y el
   lienzo: 645 / 0; mutantes de la vista 25 de 25 y de la ventana 11 de 11.
 - MEDIDO (29-nov-2026, ronda 4, con el .exe compilado del código de `61d08f0`, que es el de este documento): compilación con 0
   avisos y 0 errores; `probar-lanzador.ps1 -SoloLogica -Mutantes`: lógica 124 / 0 y 16 de 16 mutantes de `Logica.cs` muertos;
