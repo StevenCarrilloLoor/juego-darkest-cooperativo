@@ -36,7 +36,9 @@ QUÉ HACE AL HACER DOBLE CLIC (en una ventana pequeña que dice cada paso; todo 
 2. Sin el .NET Desktop Runtime 9: lo dice, botón a https://dotnet.microsoft.com/es-es/download/dotnet/9.0, y no sigue.
 3. Sin Darkest Dungeon en Steam (o a medias: «StateFlags» del appmanifest_262060.acf sin el bit 4): lo dice, botón a
    steam://install/262060, y no sigue.
-4. La primera vez en ese usuario (o con un zip más nuevo): compara el zip con su .sha256; si hay una App del cooperativo de antes
+4. La primera vez en ese usuario (o con un zip más nuevo): compara el zip con su .sha256 (si junto al zip no está su .sha256, lo
+   prepara igual pero ese paso queda como «no se sabe», lo dice y deja constancia en «instalado.txt»: los arranques siguientes no lo
+   dan por comprobado); si hay una App del cooperativo de antes
    abierta, la pone delante y pide cerrarla (no se prepara nada con ella abierta); copia el zip a %LOCALAPPDATA%\DDCoop\<zip sin
    .zip>.a-medias-<hora>\, comprueba que la copia es idéntica, lo descomprime ahí y lo renombra a %LOCALAPPDATA%\DDCoop\<zip sin .zip>\;
    con un zip más nuevo, le copia los datos de la App de la versión anterior (su nombre, su último anfitrión y su identidad; nunca sigue
@@ -48,6 +50,10 @@ QUÉ HACE AL HACER DOBLE CLIC (en una ventana pequeña que dice cada paso; todo 
    la pone delante y se cierra (la App, además, no deja abrir una segunda con sus mismos datos: la segunda pone delante a la primera y
    sale con el código 3). Las veces siguientes, tras las tres comprobaciones (menos de un segundo), va directo aquí.
 Nunca borra nada, no toca el juego, las partidas ni ajustes de Windows.
+La ventana (desde el 29-nov-2026, con el aspecto del lienzo aprobado; docs\LANZADOR-LIENZO.md) pone a cada paso el icono de lo que
+dijo el trabajo: el visto solo si se comprobó; «?» en un aro discontinuo si no se pudo comprobar; tres puntos si solo se simuló
+(--comprobar). Al acabar, el resumen dice cuántos pasos se comprobaron («Los 5 pasos están bien» solo con los cinco) y, debajo,
+cuál no se pudo comprobar y por qué; luego se cierra sola en 1,5 s. «Ver detalles» enseña la lista entera.
 
 DÓNDE DEJA LAS COSAS (en el usuario de Windows que lo abre)
 - %LOCALAPPDATA%\DDCoop\lanzador.log: lo que dijo la ventana, línea a línea, con la hora. Lo primero que hay que pedir si falla.
