@@ -179,7 +179,8 @@ namespace DDCoop.Lanzador
     }
 
     /// <summary>Un texto que la ventana saca de la lista de pasos (no es STATIC): «Paso 4 de 5», la linea del estado Listo,
-    /// «Los 5 pasos están bien» (con la marca de hecho delante) o, en un recuadro, el aviso de «no la cierres» (ConCaja).</summary>
+    /// el resumen del Listo (con su marca delante: ✓ si los 5 estan comprobados, «no se sabe» si no; 29-nov-2026) o, en un recuadro, el
+    /// aviso de «no la cierres» (ConCaja).</summary>
     internal sealed class TextoSuelto : Control, IPieza
     {
         private Paleta _p;
@@ -187,9 +188,13 @@ namespace DDCoop.Lanzador
         public Func<Paleta, Color> ColorDe;
         public HorizontalAlignment Alineacion = HorizontalAlignment.Left;
         public bool ConMarca;
+        public EstadoDelPaso EstadoDeLaMarca { get; set; }   // [29-nov-2026] el icono delante (ConMarca): ✓ (Hecho, el de siempre) o «no se sabe» (VistaDePasos.MarcaDelResumen)
         public bool ConCaja;         // [29-nov-2026] en un recuadro (fondo de tarjeta, borde oro apagado) a todo lo ancho, con relleno
         public float Interlineado;   // multiplica el tamano de la letra (1,45 = el del lienzo); 0 = el de la letra
         private Letras _l;
+
+        /// <summary>[29-nov-2026] Donde se pinto el icono delante (ConMarca); vacio si no lleva. Solo lo leen las pruebas.</summary>
+        internal Rectangle IconoPintado { get; private set; }
 
         private int RellenoH() { return ConCaja && _l != null ? _l.Px(16) : 0; }
         private int RellenoV() { return ConCaja && _l != null ? _l.Px(12) : 0; }
@@ -215,7 +220,7 @@ namespace DDCoop.Lanzador
             return Interlineado > 0 && Fuente != null ? (int)Math.Round(Fuente.Size * Interlineado) : 0;
         }
 
-        private int Marca()
+        private int AnchoDeLaMarca()
         {
             return ConMarca && _l != null ? _l.Px(20) + _l.Px(10) : 0;
         }
@@ -228,7 +233,7 @@ namespace DDCoop.Lanzador
                 return new Size(ancho, Texto.Alto(Text, Fuente, ancho - 2 * rh, Avance()) + 2 * rv);
             }
 
-            int m = Marca();
+            int m = AnchoDeLaMarca();
             int h = Texto.Alto(Text, Fuente, ancho - m, Avance());
             int w = Math.Min(ancho - m, Texto.Ancho(Text, Fuente));
             if (m > 0) h = Math.Max(h, _l.Px(20));
@@ -255,13 +260,14 @@ namespace DDCoop.Lanzador
                 return;
             }
 
-            int m = Marca();
+            int m = AnchoDeLaMarca();
             var r = new Rectangle(m, 0, ClientSize.Width - m, ClientSize.Height);
             if (m > 0)
             {
                 int lado = _l.Px(20);
                 int h = Texto.Alto(Text, Fuente, r.Width, Avance());
-                Dibujo.IconoDePaso(g, new RectangleF(0, Math.Max(0, (Math.Max(h, lado) - lado) / 2), lado, lado), EstadoDelPaso.Hecho, _p);
+                IconoPintado = new Rectangle(0, Math.Max(0, (Math.Max(h, lado) - lado) / 2), lado, lado);
+                Dibujo.IconoDePaso(g, IconoPintado, EstadoDeLaMarca, _p);
                 r = new Rectangle(m, Math.Max(0, (lado - h) / 2), r.Width, Math.Max(h, lado));
             }
 
@@ -322,7 +328,9 @@ namespace DDCoop.Lanzador
 
     /// <summary>La tarjeta con los pasos empezados (icono, nombre, su ultima linea y, en el que esta en curso, la barra de avance SIN
     /// porcentaje: el trabajo no sabe cuanto le falta). El nombre y la ultima linea de cada paso van en UNA linea con «…» si no caben
-    /// (como el lienzo; enteros en «Ver detalles» y en el registro): asi la tarjeta no cambia de alto mientras se trabaja.</summary>
+    /// (como el lienzo; enteros en «Ver detalles» y en el registro): asi la tarjeta no cambia de alto mientras se trabaja. [29-nov-2026]
+    /// Salvo la de un paso que «no se sabe» (VistaDePasos.LineasVisibles): esa se parte en las lineas que haga falta y nunca lleva «…».
+    /// El icono de cada paso es el de su estado, que dice el TRABAJO (VistaDePasos.Filas con los resultados del registro).</summary>
     internal sealed class TarjetaDePasos : Control, IPieza
     {
         private Paleta _p;
@@ -331,6 +339,18 @@ namespace DDCoop.Lanzador
         public float Fase = 0.35f;            // donde va el trozo de la barra (0..1); quieta = 0,35
         public bool BarraConRayas;           // sin animaciones de Windows: rayas quietas en vez del trozo que se mueve
         private Rectangle _barra = Rectangle.Empty;
+
+        /// <summary>[29-nov-2026] Lo ultimo que se midio o pinto de cada paso: su estado, donde va su icono y su ultima linea tal como se
+        /// pinta (con «…» si se recorto). Solo lo leen las pruebas (herramientas\lanzador\Arnes): no cambia nada.</summary>
+        internal readonly List<EstadoDelPaso> EstadosPintados = new List<EstadoDelPaso>();
+        internal readonly List<Rectangle> IconosPintados = new List<Rectangle>();
+        internal readonly List<string> UltimasPintadas = new List<string>();
+
+        /// <summary>[29-nov-2026] Los pasos que ensena (para las pruebas).</summary>
+        internal IList<FilaDePaso> Filas
+        {
+            get { return _filas.AsReadOnly(); }
+        }
 
         /// <summary>Donde esta la barra de avance (vacio si no hay paso en curso): solo se repinta eso al moverla.</summary>
         public Rectangle Barra
@@ -357,10 +377,16 @@ namespace DDCoop.Lanzador
         public void Poner(List<FilaDePaso> filas)
         {
             _filas = filas ?? new List<FilaDePaso>();
+            // [29-nov-2026] Un paso por linea: «Paso N, <estado>: Nombre. Ultima». El estado es el mismo con el que se pinta su icono;
+            // lo lee el Narrador y lo comparan las pruebas con los «# resultado» del registro (LoQueSeVe.ProblemaDeLosPasos).
             var s = new System.Text.StringBuilder();
             foreach (var f in _filas)
-                s.Append("Paso ").Append(f.Numero).Append(", ").Append(Llano(f.Estado)).Append(": ").Append(f.Nombre).Append(f.Ultima.Length > 0 ? ". " + f.Ultima : "").Append(" ");
-            AccessibleName = s.ToString().Trim();
+            {
+                if (s.Length > 0) s.Append("\r\n");
+                s.Append("Paso ").Append(f.Numero).Append(", ").Append(VistaDePasos.Llano(f.Estado)).Append(": ").Append(f.Nombre).Append(f.Ultima.Length > 0 ? ". " + f.Ultima : "");
+            }
+
+            AccessibleName = s.ToString();
             AccessibilityNotifyClients(AccessibleEvents.NameChange, -1);
             // [29-nov-2026] Lo que ensena, ENTERO y como en el registro (WM_GETTEXT): las pruebas lo comparan con las lineas «paso:».
             var t = new System.Text.StringBuilder();
@@ -373,18 +399,6 @@ namespace DDCoop.Lanzador
 
             Text = t.ToString();
             Invalidate();
-        }
-
-        private static string Llano(EstadoDelPaso e)
-        {
-            switch (e)
-            {
-                case EstadoDelPaso.Hecho: return "hecho";
-                case EstadoDelPaso.EnCurso: return "en curso";
-                case EstadoDelPaso.Fallo: return "ha fallado";
-                case EstadoDelPaso.Aviso: return "falta algo";
-                default: return "sin confirmar";
-            }
         }
 
         public bool HayEnCurso
@@ -408,15 +422,21 @@ namespace DDCoop.Lanzador
             int dentro = Math.Max(10, ancho - x - rh);
             int y = rv;
             Rectangle barra = Rectangle.Empty;
+            EstadosPintados.Clear();
+            IconosPintados.Clear();
+            UltimasPintadas.Clear();
             for (int k = 0; k < _filas.Count; k++)
             {
                 var f = _filas[k];
                 if (k > 0) y += separacion;
                 string nombre = Texto.Recortar(f.Nombre, _l.Nombre, dentro, 1);
-                string ultima = Texto.Recortar(f.Ultima, _l.Tenue, dentro, 1);
+                string ultima = Texto.Recortar(f.Ultima, _l.Tenue, dentro, VistaDePasos.LineasVisibles(f.Estado));
                 int hn = Texto.Alto(nombre, _l.Nombre, dentro);
                 int hu = Texto.Alto(ultima, _l.Tenue, dentro);
                 int hb = f.Estado == EstadoDelPaso.EnCurso ? _l.Px(6) + Math.Max(4, _l.Px(6)) : 0;
+                EstadosPintados.Add(f.Estado);
+                IconosPintados.Add(new Rectangle(rh, y + _l.Px(1), icono, icono));
+                UltimasPintadas.Add(ultima);
                 if (g != null)
                 {
                     Dibujo.IconoDePaso(g, new RectangleF(rh, y + _l.Px(1), icono, icono), f.Estado, _p);

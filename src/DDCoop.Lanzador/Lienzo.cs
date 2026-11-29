@@ -365,7 +365,11 @@ namespace DDCoop.Lanzador
             return p;
         }
 
-        /// <summary>Icono de 20x20 del lienzo (paso hecho, en curso, fallo, aviso o sin confirmar) en el cuadrado <paramref name="r"/>.</summary>
+        /// <summary>Icono de 20x20 del lienzo (paso hecho, en curso, fallo, aviso o sin confirmar) en el cuadrado <paramref name="r"/>.
+        /// [29-nov-2026] Y dos que el lienzo no tenia, con su paleta y su trazo: «no se sabe» (y sin confirmar) = aro DISCONTINUO y «?» en
+        /// el oro del lienzo (#E8A531: 8,78:1 sobre la tarjeta), distinto del aviso (aro entero y «!») y del hecho (aro apagado y ✓); y
+        /// «simulado» (--comprobar) = aro y tres puntos en el tono tenue (#BFB29C: 8,96:1), neutro: ni hecho ni en curso. Con Contraste
+        /// alto los dos son WindowText y se distinguen por la forma.</summary>
         public static void IconoDePaso(Graphics g, RectangleF r, EstadoDelPaso estado, Paleta p)
         {
             var antes = g.SmoothingMode;
@@ -397,7 +401,35 @@ namespace DDCoop.Lanzador
                     }
 
                     break;
-                default:   // en curso y sin confirmar: el aro apagado con un cuarto en oro
+                case EstadoDelPaso.NoSeSabe:
+                case EstadoDelPaso.SinConfirmar:
+                    // [29-nov-2026] No se sabe: aro discontinuo y «?» (gancho, palo y punto), en oro.
+                    using (var a = Lapiz(p.Oro, 1.5f * k))
+                    {
+                        a.DashStyle = DashStyle.Custom;
+                        a.DashPattern = new[] { 1.5f, 1.3f };
+                        a.DashCap = DashCap.Flat;
+                        g.DrawEllipse(a, circulo);
+                    }
+
+                    using (var m = Lapiz(p.Oro, 1.8f * k))
+                    using (var gancho = new GraphicsPath())
+                    {
+                        gancho.AddArc(r.X + 7.4f * k, r.Y + 4.9f * k, 5.2f * k, 4.8f * k, 180, 250);
+                        gancho.AddLine(r.X + 10.4f * k, r.Y + 9.7f * k, r.X + 10f * k, r.Y + 11.3f * k);
+                        g.DrawPath(m, gancho);
+                        g.DrawLine(m, r.X + 10f * k, r.Y + 14.2f * k, r.X + 10f * k, r.Y + 14.3f * k);
+                    }
+
+                    break;
+                case EstadoDelPaso.Simulado:
+                    // [29-nov-2026] Simulado (--comprobar): aro y tres puntos en el tono tenue, neutro.
+                    using (var a = Lapiz(p.Tenue, 1.5f * k)) g.DrawEllipse(a, circulo);
+                    using (var m = Lapiz(p.Tenue, 2f * k))
+                        foreach (var x in new[] { 6.4f, 10f, 13.6f })
+                            g.DrawLine(m, r.X + x * k, r.Y + 10f * k, r.X + (x + 0.1f) * k, r.Y + 10f * k);
+                    break;
+                default:   // en curso: el aro apagado con un cuarto en oro
                     using (var a = Lapiz(p.Borde, 1.5f * k)) g.DrawEllipse(a, circulo);
                     using (var m = Lapiz(p.Oro, 1.8f * k)) g.DrawArc(m, circulo, 270, 90);
                     break;

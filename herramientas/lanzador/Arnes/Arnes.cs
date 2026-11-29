@@ -61,6 +61,15 @@ namespace DDCoop.Lanzador.Arnes
             var sesiones = Sesiones(log);
             var rotas = Sesiones(logRoto);
             Decir("registro: " + sesiones.Count + " sesiones; paquete roto: " + rotas.Count + " sesiones");
+            // [29-nov-2026] «solo-resultados» (5.º argumento): solo la seccion 8, para los mutantes de la ventana (Arnes\mutantes-vista.ps1).
+            if (args.Length > 4 && args[4] == "solo-resultados")
+            {
+                LoQueNoSeSabe(sesiones, salida);
+                Decir("");
+                Decir("RESULTADO: " + (_fallos == 0 ? "BIEN" : "MAL") + " (" + _oks + " comprobaciones, " + _fallos + " fallos; solo la seccion 8)");
+                _informe.Dispose();
+                return _fallos == 0 ? 0 : 1;
+            }
 
             var instalacion = sesiones.First(s => s.Any(l => l.StartsWith("titular: Preparando", StringComparison.Ordinal)) && Motivo(s) == "app-abierta");
             int copiando = instalacion.FindIndex(l => l.StartsWith("paso:    Copiando el paquete a", StringComparison.Ordinal));
@@ -179,6 +188,11 @@ namespace DDCoop.Lanzador.Arnes
             Decir("--- restaurar con otro alto: cada hija donde de verdad esta (Win32) = donde dice WinForms (ronda 2 del revisor) ---");
             RestaurarConOtroAlto(estados, salida);
 
+            // 8. [29-nov-2026] Lo que dice el trabajo de cada paso: «no se sabe», lo simulado y el resumen del Listo (leves 5 y 6).
+            Decir("");
+            Decir("--- lo que no se sabe y lo simulado: el icono de cada paso sale de su «# resultado» del registro ---");
+            LoQueNoSeSabe(sesiones, salida);
+
             Decir("");
             Decir("RESULTADO: " + (_fallos == 0 ? "BIEN" : "MAL") + " (" + _oks + " comprobaciones, " + _fallos + " fallos)");
             _informe.Dispose();
@@ -274,6 +288,13 @@ namespace DDCoop.Lanzador.Arnes
                 }
                 else if (l == "# ocupado=si") v.Ocupado(true);
                 else if (l == "# ocupado=no") v.Ocupado(false);
+                else if (l.StartsWith("# resultado ", StringComparison.Ordinal))
+                {
+                    // [29-nov-2026] Lo que dijo el trabajo de cada paso (IPantalla.Resultado).
+                    int paso;
+                    ResultadoDelPaso r;
+                    if (VistaDePasos.LeerResultado(l, out paso, out r)) v.Resultado(paso, r);
+                }
                 else if (l.StartsWith("# fin codigo=", StringComparison.Ordinal))
                 {
                     int codigo = int.Parse(l.Substring(13, l.IndexOf(' ', 13) - 13), CultureInfo.InvariantCulture);
@@ -379,6 +400,20 @@ namespace DDCoop.Lanzador.Arnes
         {
             string problema = Problema(v, e.Lineas, false);
             Comprobar(problema == null, et + ": lo que se ve sin «Ver detalles» sale de su registro" + (problema == null ? "" : ": " + problema));
+            // [29-nov-2026] Y el estado (el icono) de cada paso y el resumen del Listo salen de los «# resultado» del registro.
+            string pasos = ProblemaDeLosPasos(v, e.Lineas, false);
+            Comprobar(pasos == null, et + ": el icono de cada paso y el resumen salen de lo que dijo el trabajo" + (pasos == null ? "" : ": " + pasos));
+        }
+
+        /// <summary>[29-nov-2026] LoQueSeVe.ProblemaDeLosPasos con el nombre accesible de cada hija visible (el mismo que lee MSAA desde fuera).</summary>
+        private static string ProblemaDeLosPasos(Ventana v, List<string> r, bool aMitad)
+        {
+            var vistos = Hijas(v.Handle).Where(h => h.Visible).Select(h =>
+            {
+                var c = Control.FromHandle(h.Hwnd);
+                return new Visto { Clase = h.Clase, Texto = h.Texto, Accesible = c == null ? null : c.AccessibilityObject.Name };
+            }).ToList();
+            return LoQueSeVe.ProblemaDeLosPasos(vistos, r, aMitad, Trabajo.Pasos);
         }
 
         /// <summary>En una captura de la ventana, por el medio de la barra de avance de la tarjeta: hay pixeles del color del trozo y del de
@@ -673,6 +708,226 @@ namespace DDCoop.Lanzador.Arnes
             }
         }
 
+        /// <summary>[29-nov-2026] Seccion 8. Leves 5 y 6 de las rondas 1 y 2 del revisor: el ✓ salia del orden de los pasos. Con las sesiones
+        /// REALES de probar-lanzador (d2) (un paquete sin su .sha256: paso 4 «no-se-sabe»), (f4) (Steam que no dice si el juego esta entero:
+        /// paso 3 «no-se-sabe») y (a2) (--comprobar: pasos 4 y 5 «simulado»), a 96, 144 y 192 ppp (y a zoom 4,5): el contrato, lo que se
+        /// ve, nada cortado; el estado de cada paso = su «# resultado»; el icono PINTADO de cada paso = el de su estado (pixel a pixel) y
+        /// los iconos de los estados, distintos entre si; la linea de lo que «no se sabe», entera (sin «…»); el resumen del Listo con el
+        /// numero real y su marca; y el contraste de los colores nuevos.</summary>
+        private static void LoQueNoSeSabe(List<List<string>> sesiones, string salida)
+        {
+            var d2 = sesiones.FirstOrDefault(s => Motivo(s) == "app-abierta" && s.Contains("# resultado paso=4 no-se-sabe"));
+            var f4 = sesiones.FirstOrDefault(s => Motivo(s) == "comprobado-preparar" && s.Contains("# resultado paso=3 no-se-sabe"));
+            var a2 = sesiones.FirstOrDefault(s => Motivo(s) == "comprobado-preparar" && s.Contains("# resultado paso=3 comprobado"));
+            if (!Comprobar(d2 != null && f4 != null && a2 != null,
+                    "el registro trae las sesiones (d2) (paquete sin .sha256), (f4) (Steam que no dice si esta entero) y (a2) (--comprobar) con sus «# resultado» (d2=" + (d2 != null) + ", f4=" + (f4 != null) + ", a2=" + (a2 != null) + ")")) return;
+            int abriendo = d2.FindIndex(l => l.StartsWith("titular: Abriendo", StringComparison.Ordinal));
+            var estados = new[]
+            {
+                new Estado("NoLoSe-trabajando", d2, abriendo + 1),
+                new Estado("NoLoSe-listo", d2, -1),
+                new Estado("NoLoSe-comprobar", f4, -1),
+                new Estado("Comprobar", a2, -1),
+            };
+            var esperados = new Dictionary<string, string>
+            {
+                { "NoLoSe-trabajando", "Hecho,Hecho,Hecho,NoSeSabe,EnCurso" },
+                { "NoLoSe-listo", "" },   // en Listo no hay tarjeta: el resumen
+                { "NoLoSe-comprobar", "Hecho,Hecho,NoSeSabe,Simulado,Simulado" },
+                { "Comprobar", "Hecho,Hecho,Hecho,Simulado,Simulado" },
+            };
+
+            foreach (var z in new[] { 1f, 1.5f, 2f, 4.5f })
+            {
+                int ppp = (int)Math.Round(96 * z);
+                foreach (var e in estados)
+                {
+                    string et = e.Nombre + (z > 2f ? " a zoom " + z.ToString("0.#", CultureInfo.InvariantCulture) : " a " + ppp + " ppp");
+                    using (var v = Reproducir(e, z, salida))
+                    {
+                        Bombear();
+                        Capturar(v, Path.Combine(salida, e.Nombre + (z > 2f ? "-zoom" + z.ToString("0.#", CultureInfo.InvariantCulture) : "-" + ppp) + ".png"));
+                        Contrato(e, v, et);
+                        SeVe(e, v, et);
+                        NadaCortado(v, et);
+                        var t = Todos(v).OfType<TarjetaDePasos>().First();
+                        string estadosPintados = t.Visible ? string.Join(",", t.EstadosPintados.Select(x => x.ToString()).ToArray()) : "";
+                        Comprobar(estadosPintados == esperados[e.Nombre], et + ": el estado de cada paso pintado en la tarjeta = el de su «# resultado»: «" + estadosPintados + "»");
+                        IconosDeSuEstado(v, et);
+                        if (t.Visible)
+                        {
+                            var enteras = new List<string>();
+                            bool bien = true;
+                            for (int k = 0; k < t.EstadosPintados.Count; k++)
+                            {
+                                if (!VistaDePasos.NoSeSabe(t.EstadosPintados[k])) continue;
+                                bien &= t.UltimasPintadas[k] == t.Filas[k].Ultima && !t.UltimasPintadas[k].EndsWith("…", StringComparison.Ordinal) && t.Filas[k].Ultima.Length > 0;
+                                enteras.Add(t.Filas[k].Numero + ": «" + t.UltimasPintadas[k] + "»");
+                            }
+
+                            Comprobar(bien && enteras.Count == (e.Nombre == "Comprobar" ? 0 : 1),
+                                et + ": la linea de lo que «no se sabe» se ve ENTERA, sin «…» (" + (enteras.Count == 0 ? "no hay" : string.Join("; ", enteras.ToArray())) + ")");
+                        }
+
+                        var resumen = Todos(v).OfType<TextoSuelto>().FirstOrDefault(x => x.ConMarca);
+                        if (e.Nombre == "NoLoSe-listo")
+                            Comprobar(resumen != null && resumen.Visible && resumen.Text == "4 de 5 pasos comprobados; 1 sin poder comprobarlo" && resumen.EstadoDeLaMarca == EstadoDelPaso.NoSeSabe,
+                                et + ": el Listo NO dice «Los 5 pasos están bien»: «" + (resumen == null ? "" : resumen.Text) + "», con la marca de «no se sabe» (" + (resumen == null ? "" : resumen.EstadoDeLaMarca.ToString()) + ")");
+                    }
+                }
+            }
+
+            // Los iconos de los estados, distintos entre si (el de «sin confirmar» es el de «no se sabe» a proposito), a 20 y 30 px.
+            var p = Paleta.Actual();
+            foreach (var lado in new[] { 20, 30 })
+            {
+                var todos = new[] { EstadoDelPaso.Hecho, EstadoDelPaso.EnCurso, EstadoDelPaso.Fallo, EstadoDelPaso.Aviso, EstadoDelPaso.NoSeSabe, EstadoDelPaso.Simulado };
+                var iguales = new List<string>();
+                for (int a = 0; a < todos.Length; a++)
+                    for (int b = a + 1; b < todos.Length; b++)
+                    {
+                        int distintos = Distintos(Referencia(todos[a], new Size(lado, lado), p.Panel, p), Referencia(todos[b], new Size(lado, lado), p.Panel, p));
+                        if (distintos < 10) iguales.Add(todos[a] + "=" + todos[b] + " (" + distintos + " pixeles distintos)");
+                    }
+
+                Comprobar(iguales.Count == 0, "a " + lado + " px, los iconos de hecho, en curso, fallo, falta algo, no se sabe y simulado son distintos entre si" + (iguales.Count == 0 ? "" : ": " + string.Join("; ", iguales.ToArray())));
+                Comprobar(Distintos(Referencia(EstadoDelPaso.SinConfirmar, new Size(lado, lado), p.Panel, p), Referencia(EstadoDelPaso.NoSeSabe, new Size(lado, lado), p.Panel, p)) == 0,
+                    "a " + lado + " px, «sin confirmar» lleva el icono de «no se sabe» (no el de en curso)");
+            }
+
+            // El contraste de lo nuevo (WCAG, luminancia relativa), con los colores del lienzo.
+            var lz = Paleta.DelLienzo();
+            foreach (var par in new[]
+            {
+                Tuple.Create("icono «no se sabe» (oro) sobre la tarjeta", lz.Oro, lz.Panel, 3.0),
+                Tuple.Create("icono «simulado» (tenue) sobre la tarjeta", lz.Tenue, lz.Panel, 3.0),
+                Tuple.Create("marca «no se sabe» del resumen (oro) sobre el fondo", lz.Oro, lz.Fondo, 3.0),
+                Tuple.Create("texto del resumen (tenue) sobre el fondo", lz.Tenue, lz.Fondo, 4.5),
+                Tuple.Create("linea entera de lo que «no se sabe» (tenue) sobre la tarjeta", lz.Tenue, lz.Panel, 4.5),
+            })
+            {
+                double c = Contraste(par.Item2, par.Item3);
+                Comprobar(c >= par.Item4, "contraste: " + par.Item1 + " #" + Hex(par.Item2) + " / #" + Hex(par.Item3) + " = " + c.ToString("0.00", CultureInfo.InvariantCulture) + ":1 (minimo " + par.Item4.ToString("0.0", CultureInfo.InvariantCulture) + ":1)");
+            }
+        }
+
+        /// <summary>[29-nov-2026] El icono PINTADO de cada paso de la tarjeta (y la marca del resumen) es, pixel a pixel, el de su estado.</summary>
+        private static void IconosDeSuEstado(Ventana v, string et)
+        {
+            var p = Paleta.Actual();
+            var malos = new List<string>();
+            int mirados = 0, ocultos = 0;
+            var cuerpo = Todos(v).OfType<CuerpoDesplazable>().First();
+            var tarjeta = Todos(v).OfType<TarjetaDePasos>().First();
+            var conMarca = Todos(v).OfType<TextoSuelto>().FirstOrDefault(x => x.ConMarca && x.Visible);
+            Control aLaVista = tarjeta.Visible ? (Control)tarjeta : conMarca;
+            if (aLaVista != null && cuerpo.AutoScroll)
+            {
+                cuerpo.ScrollControlIntoView(aLaVista);   // con la letra enorme, la tarjeta (o el resumen) a la vista: lo que haria la persona con la rueda
+                Bombear();
+            }
+
+            var seVe = new Rectangle(v.PointToClient(cuerpo.PointToScreen(Point.Empty)), cuerpo.ClientSize);   // lo que se ve del cuerpo
+            using (var bmp = new Bitmap(v.Width, v.Height, PixelFormat.Format32bppArgb))
+            {
+                v.DrawToBitmap(bmp, new Rectangle(0, 0, v.Width, v.Height));
+                var t = Todos(v).OfType<TarjetaDePasos>().First();
+                if (t.Visible)
+                {
+                    var o = v.PointToClient(t.PointToScreen(Point.Empty));
+                    for (int k = 0; k < t.IconosPintados.Count; k++)
+                    {
+                        var r = t.IconosPintados[k];
+                        var enVentana = new Rectangle(o.X + r.X, o.Y + r.Y, r.Width, r.Height);
+                        if (!seVe.Contains(enVentana))
+                        {
+                            ocultos++;   // desplazado fuera de la vista (letra enorme): no se pinta ahi
+                            continue;
+                        }
+
+                        int d = Distintos(Trozo(bmp, enVentana), Referencia(t.EstadosPintados[k], r.Size, p.Panel, p));
+                        mirados++;
+                        if (d > 3) malos.Add("paso " + t.Filas[k].Numero + " (" + t.EstadosPintados[k] + "): " + d + " pixeles distintos");
+                    }
+                }
+
+                var resumen = Todos(v).OfType<TextoSuelto>().FirstOrDefault(x => x.ConMarca && x.Visible);
+                if (resumen != null && !resumen.IconoPintado.IsEmpty)
+                {
+                    var o = v.PointToClient(resumen.PointToScreen(Point.Empty));
+                    var r = resumen.IconoPintado;
+                    var enVentana = new Rectangle(o.X + r.X, o.Y + r.Y, r.Width, r.Height);
+                    if (seVe.Contains(enVentana))
+                    {
+                        int d = Distintos(Trozo(bmp, enVentana), Referencia(resumen.EstadoDeLaMarca, r.Size, p.Fondo, p));
+                        mirados++;
+                        if (d > 3) malos.Add("marca del resumen (" + resumen.EstadoDeLaMarca + "): " + d + " pixeles distintos");
+                    }
+                    else ocultos++;
+                }
+            }
+
+            Comprobar(malos.Count == 0 && mirados > 0, et + ": cada icono pintado es el de su estado (" + mirados + " mirados pixel a pixel" + (ocultos > 0 ? ", " + ocultos + " fuera de la vista" : "") + ")" +
+                                                       (malos.Count == 0 ? "" : ": " + string.Join("; ", malos.ToArray())));
+        }
+
+        private static Bitmap Referencia(EstadoDelPaso e, Size s, Color fondo, Paleta p)
+        {
+            var b = new Bitmap(Math.Max(1, s.Width), Math.Max(1, s.Height), PixelFormat.Format32bppArgb);
+            using (var g = Graphics.FromImage(b))
+            {
+                g.Clear(fondo);
+                Dibujo.IconoDePaso(g, new RectangleF(0, 0, s.Width, s.Height), e, p);
+            }
+
+            return b;
+        }
+
+        private static Bitmap Trozo(Bitmap b, Rectangle r)
+        {
+            return b.Clone(Rectangle.Intersect(r, new Rectangle(Point.Empty, b.Size)), PixelFormat.Format32bppArgb);
+        }
+
+        /// <summary>Cuantos pixeles se distinguen (alguno de sus tres colores difiere en mas de 24). Libera las dos imagenes.</summary>
+        private static int Distintos(Bitmap a, Bitmap b)
+        {
+            using (a)
+            using (b)
+            {
+                if (a.Size != b.Size) return int.MaxValue;
+                int n = 0;
+                for (int y = 0; y < a.Height; y++)
+                    for (int x = 0; x < a.Width; x++)
+                    {
+                        Color c = a.GetPixel(x, y), d = b.GetPixel(x, y);
+                        if (Math.Abs(c.R - d.R) > 24 || Math.Abs(c.G - d.G) > 24 || Math.Abs(c.B - d.B) > 24) n++;
+                    }
+
+                return n;
+            }
+        }
+
+        private static double Luminancia(Color c)
+        {
+            Func<int, double> canal = delegate(int v)
+            {
+                double s = v / 255.0;
+                return s <= 0.03928 ? s / 12.92 : Math.Pow((s + 0.055) / 1.055, 2.4);
+            };
+            return 0.2126 * canal(c.R) + 0.7152 * canal(c.G) + 0.0722 * canal(c.B);
+        }
+
+        private static double Contraste(Color a, Color b)
+        {
+            double la = Luminancia(a), lb = Luminancia(b);
+            return (Math.Max(la, lb) + 0.05) / (Math.Min(la, lb) + 0.05);
+        }
+
+        private static string Hex(Color c)
+        {
+            return c.R.ToString("X2") + c.G.ToString("X2") + c.B.ToString("X2");
+        }
+
         /// <summary>Le dicta a la ventana lineas de una sesion real (paso, titular, # ocupado y, desde el 29-nov-2026, # resultado), con
         /// el tono Normal en los titulares (las de antes del ultimo).</summary>
         private static void DictarLineas(Ventana v, List<string> lineas)
@@ -683,6 +938,12 @@ namespace DDCoop.Lanzador.Arnes
                 else if (l.StartsWith("paso: ", StringComparison.Ordinal) && l != "paso: " + LoQueSeVe.AvisoDeNoCerrar) v.Decir(l.Substring(6));
                 else if (l == "# ocupado=si") v.Ocupado(true);
                 else if (l == "# ocupado=no") v.Ocupado(false);
+                else
+                {
+                    int paso;
+                    ResultadoDelPaso r;
+                    if (VistaDePasos.LeerResultado(l, out paso, out r)) v.Resultado(paso, r);
+                }
             }
         }
 

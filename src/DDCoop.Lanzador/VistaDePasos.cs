@@ -8,6 +8,12 @@
 //   - el aspecto de la ventana (trabajando, listo, fallo, aviso o informe) por si termino, si se cierra sola y el tono;
 //   - el papel de cada parrafo de la indicacion (cuerpo, recuadro, nota o caja de error) por su posicion.
 // No inventa datos: lo que el lienzo aprobado ensena y la logica no da (porcentaje de avance, «Paso N de 4») no sale.
+// [29-nov-2026] Leves 5 y 6 de las rondas 1 y 2 del revisor: el ✓ salia del ORDEN y afirmaba mas que el registro (el paso 3 con
+// «Steam no dice si está entero», lo simulado de --comprobar, el paso 4 sin su «.sha256»). Ahora el TRABAJO dice como acabo cada paso
+// (IPantalla.Resultado, que va al registro como «# resultado paso=N <clave>») y la ventana solo lo pinta: comprobado (✓), no se sabe
+// (otro icono, oro), simulado (otro icono, neutro), falta algo de la persona y fallo (✕). Un paso que ya acabo y del que el trabajo no
+// dijo nada se pinta como «no se sabe», nunca con ✓ (Filas con resultados). «Los 5 pasos están bien» solo si los cinco estan
+// comprobados; si no, la frase dice el numero real (Resumen). La linea de un paso que «no se sabe» no se recorta (LineasVisibles).
 // Este fichero lo compila tambien el probador (herramientas\lanzador\Probador, PruebasDeLaVentana.cs).
 using System;
 using System.Collections.Generic;
@@ -27,11 +33,24 @@ namespace DDCoop.Lanzador
 
     internal enum EstadoDelPaso
     {
-        Hecho,
+        Hecho,          // hecho y comprobado (✓)
         EnCurso,
         Fallo,
-        Aviso,
-        SinConfirmar,
+        Aviso,          // falta algo que hace la persona
+        SinConfirmar,   // el ultimo paso, terminado con tono Normal y sin resultado del trabajo: no se sabe
+        NoSeSabe,       // [29-nov-2026] hecho (o mirado) sin poder comprobarlo
+        Simulado,       // [29-nov-2026] --comprobar: lo haria, no se ha hecho
+    }
+
+    /// <summary>[29-nov-2026] Como acabo un paso, segun el TRABAJO (Trabajo.cs llama a IPantalla.Resultado). Va al registro como
+    /// «# resultado paso=N &lt;clave&gt;» (<see cref="VistaDePasos.Anotacion"/>); la ventana solo lo pinta.</summary>
+    internal enum ResultadoDelPaso
+    {
+        Comprobado,   // hecho y comprobado
+        NoSeSabe,     // hecho o mirado, pero sin poder comprobarlo (p. ej. Steam no dice si el juego esta entero; el paquete sin su .sha256)
+        Simulado,     // --comprobar: lo haria, no se ha hecho
+        Falta,        // falta algo que hace la persona (otro usuario, el programa de Microsoft, el juego, cerrar la App)
+        Fallo,
     }
 
     /// <summary>Un paso de la tarjeta: su numero, su nombre (la linea «N. …» sin el numero) y su ultima linea con texto (o "").</summary>
@@ -140,6 +159,122 @@ namespace DDCoop.Lanzador
             foreach (var f in filas)
                 if (f.Estado != EstadoDelPaso.Hecho) return false;
             return true;
+        }
+
+        // ---- [29-nov-2026] Lo que dice el trabajo de cada paso ----------------------------------------------------------------
+
+        /// <summary>Lo que va al registro detras de «# »: «resultado paso=N &lt;clave&gt;».</summary>
+        public static string Anotacion(int paso, ResultadoDelPaso resultado)
+        {
+            return "resultado paso=" + paso.ToString(System.Globalization.CultureInfo.InvariantCulture) + " " + Clave(resultado);
+        }
+
+        public static string Clave(ResultadoDelPaso r)
+        {
+            switch (r)
+            {
+                case ResultadoDelPaso.Comprobado: return "comprobado";
+                case ResultadoDelPaso.NoSeSabe: return "no-se-sabe";
+                case ResultadoDelPaso.Simulado: return "simulado";
+                case ResultadoDelPaso.Falta: return "falta";
+                default: return "fallo";
+            }
+        }
+
+        private static readonly Regex LineaDeResultado = new Regex("^# resultado paso=(\\d{1,2}) (comprobado|no-se-sabe|simulado|falta|fallo)$", RegexOptions.CultureInvariant);
+
+        /// <summary>Lee una linea del registro «# resultado paso=N &lt;clave&gt;» (sin la hora delante). false si no lo es.</summary>
+        public static bool LeerResultado(string linea, out int paso, out ResultadoDelPaso resultado)
+        {
+            paso = 0;
+            resultado = ResultadoDelPaso.Fallo;
+            if (linea == null) return false;
+            var m = LineaDeResultado.Match(linea);
+            if (!m.Success) return false;
+            paso = int.Parse(m.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture);
+            foreach (ResultadoDelPaso r in Enum.GetValues(typeof(ResultadoDelPaso)))
+                if (Clave(r) == m.Groups[2].Value) resultado = r;
+            return true;
+        }
+
+        /// <summary>El estado (el icono) de cada resultado.</summary>
+        public static EstadoDelPaso EstadoDe(ResultadoDelPaso r)
+        {
+            switch (r)
+            {
+                case ResultadoDelPaso.Comprobado: return EstadoDelPaso.Hecho;
+                case ResultadoDelPaso.NoSeSabe: return EstadoDelPaso.NoSeSabe;
+                case ResultadoDelPaso.Simulado: return EstadoDelPaso.Simulado;
+                case ResultadoDelPaso.Falta: return EstadoDelPaso.Aviso;
+                default: return EstadoDelPaso.Fallo;
+            }
+        }
+
+        /// <summary>Los pasos con el estado que dice el TRABAJO: el de su resultado si lo dijo; si un paso ya acabo (empezo otro) y no lo
+        /// dijo, «no se sabe» (no se afirma lo que nadie comprobo); el ultimo sin resultado, como <see cref="Filas(IList{string},bool,Tono)"/>
+        /// (en curso mientras trabaja; al terminar, por el tono del ultimo titular).</summary>
+        public static List<FilaDePaso> Filas(IList<string> lineas, IDictionary<int, ResultadoDelPaso> resultados, bool terminado, Tono tonoFinal)
+        {
+            var filas = Filas(lineas, terminado, tonoFinal);
+            if (resultados == null) return filas;
+            for (int k = 0; k < filas.Count; k++)
+            {
+                ResultadoDelPaso r;
+                if (resultados.TryGetValue(filas[k].Numero, out r)) filas[k].Estado = EstadoDe(r);
+                else if (k < filas.Count - 1) filas[k].Estado = EstadoDelPaso.NoSeSabe;
+            }
+
+            return filas;
+        }
+
+        /// <summary>¿Es un «no se sabe»? (sin poder comprobarlo, o el ultimo sin confirmar)</summary>
+        public static bool NoSeSabe(EstadoDelPaso e)
+        {
+            return e == EstadoDelPaso.NoSeSabe || e == EstadoDelPaso.SinConfirmar;
+        }
+
+        /// <summary>Cuantas lineas ensena la tarjeta de la ultima linea de un paso: una (con «…» si no cabe) o, si «no se sabe», todas las
+        /// que necesite: lo que no se sabe nunca se recorta.</summary>
+        public static int LineasVisibles(EstadoDelPaso e)
+        {
+            return NoSeSabe(e) ? int.MaxValue : 1;
+        }
+
+        /// <summary>Lo que dicen del estado de cada paso el nombre accesible de la tarjeta (lo que lee el Narrador) y las pruebas.</summary>
+        public static string Llano(EstadoDelPaso e)
+        {
+            switch (e)
+            {
+                case EstadoDelPaso.Hecho: return "hecho y comprobado";
+                case EstadoDelPaso.EnCurso: return "en curso";
+                case EstadoDelPaso.Fallo: return "ha fallado";
+                case EstadoDelPaso.Aviso: return "falta algo";
+                case EstadoDelPaso.NoSeSabe: return "sin poder comprobarlo";
+                case EstadoDelPaso.Simulado: return "simulado (modo comprobar)";
+                default: return "sin confirmar";
+            }
+        }
+
+        /// <summary>La frase del estado Listo bajo el texto: «Los 5 pasos están bien» SOLO si estan los <paramref name="total"/> y todos
+        /// hechos y comprobados; si no, el numero real: «4 de 5 pasos comprobados; 1 sin poder comprobarlo». Sin pasos, "".</summary>
+        public static string Resumen(IList<FilaDePaso> filas, int total)
+        {
+            if (filas == null || filas.Count == 0) return "";
+            if (TodosBien(filas, total)) return "Los " + total + " pasos están bien";
+            int hechos = 0, noSe = 0;
+            foreach (var f in filas)
+            {
+                if (f.Estado == EstadoDelPaso.Hecho) hechos++;
+                else if (NoSeSabe(f.Estado)) noSe++;
+            }
+
+            return hechos + " de " + total + " pasos comprobados" + (noSe == 0 ? "" : "; " + noSe + (noSe == 1 ? " sin poder comprobarlo" : " sin poder comprobarlos"));
+        }
+
+        /// <summary>El icono delante de <see cref="Resumen"/>: ✓ si estan todos bien; si no, el de «no se sabe».</summary>
+        public static EstadoDelPaso MarcaDelResumen(IList<FilaDePaso> filas, int total)
+        {
+            return TodosBien(filas, total) ? EstadoDelPaso.Hecho : EstadoDelPaso.NoSeSabe;
         }
 
         /// <summary>Lo que dice el estado Listo debajo del titular: la ultima linea del ultimo paso (p. ej. «Abierta. Esta ventana se

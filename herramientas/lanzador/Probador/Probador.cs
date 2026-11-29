@@ -17,6 +17,7 @@ using System.Globalization;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
+using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
@@ -187,6 +188,7 @@ namespace DDCoop.Lanzador.Probador
             CasoI(appDeC);
             CasoD0();
             CasoD();
+            CasoD2();
 
             var accesosDespues = accesos.Select(a => EstadoDeFichero(a)).ToList();
             _i.Comprobar(accesosAntes.SequenceEqual(accesosDespues), "(fin) ningun acceso «Cooperativo Darkest Dungeon» nuevo ni cambiado en el escritorio del dueno ni en el publico (" +
@@ -239,6 +241,8 @@ namespace DDCoop.Lanzador.Probador
             _i.Comprobar(r.Any(l => l == "paso:    Huella del paquete comprobada: es la misma que la de su «.sha256» (" + Logica.HuellaCorta(_huella) + ")."),
                 "(a2) compara el paquete con su huella de referencia ya en modo comprobar (solo lee)");
             _i.Comprobar(Ultimo(r, "titular: ") == "Comprobación terminada: todo listo para preparar el cooperativo", "(a2) titular: «" + Ultimo(r, "titular: ") + "»");
+            // [29-nov-2026] Lo que dice el trabajo de cada paso: 1 a 3 comprobados; 4 («Lo copiaría…») y 5 («Abriría la App») simulados, no ✓.
+            ComprobarResultados("(a2)", r, "1=comprobado, 2=comprobado, 3=comprobado, 4=simulado, 5=simulado");
             ComprobarQueSoloHayRegistro("(a2)", _local);
         }
 
@@ -257,6 +261,7 @@ namespace DDCoop.Lanzador.Probador
             _i.Comprobar(r.Any(l => l == "botón: «Abrir la página de Microsoft» (abre https://dotnet.microsoft.com/es-es/download/dotnet/9.0 si se pulsa)"),
                 "(e) boton «Abrir la página de Microsoft» con la pagina oficial");
             _i.Comprobar(!r.Any(l => l.StartsWith("paso: 3.", StringComparison.Ordinal)), "(e) no sigue al paso 3");
+            ComprobarResultados("(e)", r, "1=comprobado, 2=falta");
             ComprobarQueSoloHayRegistro("(e)", _local);
         }
 
@@ -297,6 +302,27 @@ namespace DDCoop.Lanzador.Probador
             _i.Decir("(f3) --comprobar sin Steam (una carpeta de Steam que no existe)");
             r = CorrerQueSeQueda("(f3)", _exe, _local, "steam", 1, "--comprobar", "--fuera-de-pantalla", "--carpeta", _local, "--simular-steam", Path.Combine(_salida, "no-hay-steam"));
             if (r != null) _i.Comprobar(Ultimo(r, "titular: ") == "No encuentro Steam en este PC", "(f3) titular: «" + Ultimo(r, "titular: ") + "»");
+            if (r != null) ComprobarResultados("(f3)", r, "1=comprobado, 2=comprobado, 3=falta");
+
+            // [29-nov-2026] (f4) Leve 5 de las rondas 1 y 2 del revisor: Steam con el juego, pero sin decir si esta entero (su .acf sin
+            // StateFlags). El paso 3 sigue («lo comprueba el instalador») y el trabajo dice «no-se-sabe»: en la tarjeta, sin ✓ y con su linea
+            // entera; los pasos 4 y 5 de --comprobar, simulados.
+            _i.Decir("");
+            _i.Decir("(f4) --comprobar con un Steam de pega que tiene el juego pero NO dice si esta entero (sin StateFlags)");
+            string steam4 = Path.Combine(_salida, "steam-de-pega-sin-estado");
+            Directory.CreateDirectory(Path.Combine(steam4, "steamapps", "common", "DarkestDungeon"));
+            File.WriteAllText(Path.Combine(steam4, "steamapps", "libraryfolders.vdf"), "\"libraryfolders\"\n{\n\t\"0\"\n\t{\n\t\t\"path\"\t\t\"" + steam4.Replace("\\", "\\\\") + "\"\n\t}\n}\n");
+            File.WriteAllText(Path.Combine(steam4, "steamapps", "appmanifest_262060.acf"), "\"AppState\"\n{\n\t\"appid\"\t\t\"262060\"\n\t\"name\"\t\t\"Darkest Dungeon\"\n\t\"installdir\"\t\t\"DarkestDungeon\"\n}\n");
+            r = CorrerQueSeQueda("(f4)", _exe, _local, "comprobado-preparar", 0, "--comprobar", "--fuera-de-pantalla", "--carpeta", _local, "--simular-steam", steam4,
+                "--destino-raiz", _raizF, "--destino-usuario", _usuarioF);
+            if (r != null)
+            {
+                string juego4 = Path.Combine(steam4, "steamapps", "common", "DarkestDungeon");
+                _i.Comprobar(r.Any(l => l == "paso:    Bien: instalado en «" + juego4 + "» (Steam no dice si está entero: lo comprueba el instalador) [simulado con --simular-steam]."),
+                    "(f4) el paso 3 dice que Steam no dice si esta entero: «" + Primero(r, "paso:    Bien: instalado en") + "»");
+                ComprobarResultados("(f4)", r, "1=comprobado, 2=comprobado, 3=no-se-sabe, 4=simulado, 5=simulado");
+            }
+
             ComprobarQueSoloHayRegistro("(f)", _local);
         }
 
@@ -369,6 +395,7 @@ namespace DDCoop.Lanzador.Probador
                 _i.Comprobar(ind.Contains("Mándale a Steven el registro «" + registroRoto + "»"), et + " y UNA salida: mandarle a Steven el registro, con su ruta exacta («" + registroRoto + "»)");
                 _i.Comprobar(!ind.Contains("Instalar.bat") && !ind.Contains("descomprim") && !ind.Contains("foto"), et + " sin ordenes que se contradicen (ni Instalar.bat, ni volver a descomprimir, ni foto)");
                 _i.Comprobar(r.Any(l => l == "botón: «Abrir la carpeta del registro» (abre " + local + " si se pulsa)"), et + " boton para abrir la carpeta del registro (solo si se pulsa)");
+                ComprobarResultados(et, r, "1=comprobado, 2=comprobado, 3=comprobado, 4=fallo");
                 var pasosDelInstalador = r.Where(l => l.StartsWith("paso:       ", StringComparison.Ordinal)).ToList();
                 _i.Comprobar(pasosDelInstalador.Count > 0 && !pasosDelInstalador.Any(l => l.Contains("Instalar.bat") || l.Contains("descomprim") || l.Contains("Abrir el cooperativo.bat") || l.Contains("Cuando lo arregles")),
                     et + " lo que dice el instalador en la ventana (" + pasosDelInstalador.Count + " lineas) no manda nada de Instalar.bat ni de volver a descomprimir (--desde-el-lanzador)");
@@ -481,7 +508,7 @@ namespace DDCoop.Lanzador.Probador
             // en la ventana (no solo en la lista, oculta tras «Ver detalles»), y lo demas que se ve tiene que salir de su registro (leido
             // DESPUES que la ventana: vale la tarjeta de cualquier trozo del principio).
             bool mirada = false, aunInstalando = false, avisoALaVista = false;
-            string problemaAMitad = null;
+            string problemaAMitad = null, pasosAMitad = null;
             string aviso = LoQueSeVe.AvisoDeNoCerrar.Trim();
             Action<List<string>, Process> pulsarLaXYMirar = delegate(List<string> s, Process p)
             {
@@ -502,6 +529,9 @@ namespace DDCoop.Lanzador.Probador
                 aunInstalando = !despues.Any(l => l == "# ocupado=no");
                 avisoALaVista = hijas.Any(h => h.Visible && h.Texto == aviso);
                 problemaAMitad = LoQueSeVe.Problema(hijas.Where(h => h.Visible).Select(h => new Visto { Clase = h.Clase, Texto = h.Texto }).ToList(), despues, true, PasosDelTrabajo);
+                // [29-nov-2026] Y el estado (el icono) de cada paso, por su nombre accesible, sale de los «# resultado» del registro.
+                pasosAMitad = LoQueSeVe.ProblemaDeLosPasos(hijas.Where(h => h.Visible).Select(h => new Visto { Clase = h.Clase, Texto = h.Texto, Accesible = h.Texto.Length > 0 ? Nativo2.NombreAccesible(h.Hwnd) : null }).ToList(),
+                    despues, true, PasosDelTrabajo);
                 _i.Decir("    (b) miro la ventana tras la X: aviso a la vista=" + avisoALaVista + ", sigue instalando=" + aunInstalando);
                 Capturar(v, Path.Combine(_capturas, "b-tras-la-X-lanzador.png"));
             };
@@ -512,6 +542,7 @@ namespace DDCoop.Lanzador.Probador
             {
                 _i.Comprobar(avisoALaVista, "(b) tras la X, mientras sigue instalando, el aviso «" + aviso.Substring(0, 40) + "…» se ve ENTERO en la ventana (un control visible con ese texto)");
                 _i.Comprobar(problemaAMitad == null, "(b) a mitad de instalar, lo que se ve (tarjeta, «Paso N de " + PasosDelTrabajo + "», aviso) sale de su registro" + (problemaAMitad == null ? "" : ": " + problemaAMitad));
+                _i.Comprobar(pasosAMitad == null, "(b) a mitad de instalar, el icono de cada paso de la tarjeta sale de los «# resultado» de su registro" + (pasosAMitad == null ? "" : ": " + pasosAMitad));
             }
             else if (mirada) _i.Decir("  [nota] (b) acabo de instalar antes de poder mirar la ventana: el aviso a la vista no se pudo comprobar aqui (lo comprueba el arnes)");
             var pasosDelRegistro = LoQueSeVe.Pasos(r.Where(l => l.StartsWith("paso: ", StringComparison.Ordinal)).Select(l => l.Substring(6)));
@@ -542,6 +573,8 @@ namespace DDCoop.Lanzador.Probador
                          r.Any(l => l == "paso:    (Espera, no la cierres todavía: estoy instalando el cooperativo y quedaría a medias. Esta ventana se podrá cerrar en cuanto acabe.)"),
                 "(b) la X pulsada a mitad de instalar NO cerro la ventana: lo dice en la lista y sigue (" + r.Count(l => l == "# cierre impedido: ocupado") + " intento(s) impedidos)");
             _i.Comprobar(r.Any(l => l == "paso:    Abierta. Esta ventana se cierra sola.") && Ultimo(r, "titular: ") == "Listo: la App del cooperativo está abierta", "(b) «Abierta. Esta ventana se cierra sola.»");
+            ComprobarResultados("(b)", r, "1=comprobado, 2=comprobado, 3=comprobado, 4=comprobado, 5=comprobado");
+            _i.Comprobar(LoQueSeVe.ResumenEsperado(r, PasosDelTrabajo) == "Los " + PasosDelTrabajo + " pasos están bien", "(b) con los cinco comprobados, el Listo puede decir «Los 5 pasos están bien»");
 
             // Lo que quedo en disco.
             _i.Comprobar(File.Exists(Path.Combine(final, _zipNombre)) && Sha256(Path.Combine(final, _zipNombre)) == _huella, "(b) en disco: la copia del .zip en «" + final + "» con la huella del paquete");
@@ -722,6 +755,46 @@ namespace DDCoop.Lanzador.Probador
             var despuesViejo = Instantanea(viejo, false);
             _i.Comprobar(antesViejo.Count > _ficherosDelZip && Iguales(antesViejo, despuesViejo), "(d) en disco: la version anterior sigue ENTERA e igual, sus datos incluidos (" + despuesViejo.Count + " entradas, mismas huellas)");
             CerrarLaApp("(d)", r, appEsperada);
+        }
+
+        /// <summary>(d2) [29-nov-2026] Leve 6 de las rondas 1 y 2 del revisor: un paquete aun mas nuevo SIN su «.sha256» (como los de antes
+        /// del 20-oct): lo prepara e instala igual, pero el paso 4 no se pudo comprobar del todo (no se sabe si es el que preparo Steven):
+        /// el trabajo dice «no-se-sabe», lo dice con palabras en su ultima linea y el Listo NO dice «Los 5 pasos están bien».</summary>
+        private void CasoD2()
+        {
+            _i.Decir("");
+            string claveDelZip = Logica.ClaveDeFecha(_zipNombre);
+            if (claveDelZip.Length < 8)
+            {
+                _i.Mal("(d2) no se puede probar: el paquete no lleva fecha en el nombre («" + _zipNombre + "»)");
+                return;
+            }
+
+            string nuevoZip = Logica.PrefijoDelPaquete + DateTime.ParseExact(claveDelZip.Substring(0, 8), "yyyyMMdd", CultureInfo.InvariantCulture).AddDays(2).ToString("yyyyMMdd", CultureInfo.InvariantCulture) + ".zip";
+            _i.Decir("(d2) un zip AUN MAS NUEVO (" + nuevoZip + ") SIN su .sha256: lo prepara, pero el paso 4 queda «sin poder comprobarlo» y el Listo no dice que los 5 esten bien");
+            File.Copy(Path.Combine(_publica, _zipNombre), Path.Combine(_publica, nuevoZip));
+            _i.Comprobar(Sha256(Path.Combine(_publica, nuevoZip)) == _huella && !File.Exists(Path.Combine(_publica, nuevoZip + ".sha256")), "(d2) «" + nuevoZip + "» junto al lanzador, mismo contenido y SIN .sha256");
+            string final = Path.Combine(_local, Logica.CarpetaDelPaquete(nuevoZip));
+            string appEsperada = Path.Combine(final, Logica.CarpetaDelPaquete(_zipNombre), "app", "DDCoop.App.exe");
+            var r = CorrerQueSeCierra("(d2)", _exe, _local, TimeSpan.FromMinutes(5), "--fuera-de-pantalla", "--carpeta", _local, "--destino-raiz", _raizF, "--destino-usuario", _usuarioF);
+            if (r == null) return;
+            _i.Comprobar(r.Any(l => l.StartsWith("paso:    Junto al paquete no está su huella de referencia («" + nuevoZip + ".sha256»)", StringComparison.Ordinal)) && r.Any(l => l == "# huella de referencia: no hay") &&
+                         r.Any(l => l == "# instalador codigo=0"), "(d2) dice que no tiene su huella de referencia, sigue e instala (codigo 0)");
+            var pasos4 = LoQueSeVe.Pasos(r.Where(l => l.StartsWith("paso: ", StringComparison.Ordinal)).Select(l => l.Substring(6)));
+            string ultima4 = pasos4.Count >= 4 ? pasos4[3][1] : "";
+            _i.Comprobar(ultima4 == "Lo que no he podido comprobar: que el paquete sea el que preparó Steven (junto a él no estaba su «" + nuevoZip + ".sha256»).",
+                "(d2) la ultima linea del paso 4 (la que se ve en la tarjeta) dice con palabras lo que no se pudo comprobar: «" + ultima4 + "»");
+            ComprobarResultados("(d2)", r, "1=comprobado, 2=comprobado, 3=comprobado, 4=no-se-sabe, 5=comprobado");
+            string resumen = LoQueSeVe.ResumenEsperado(r, PasosDelTrabajo);
+            _i.Comprobar(resumen == "4 de " + PasosDelTrabajo + " pasos comprobados; 1 sin poder comprobarlo", "(d2) el Listo tiene que decir «" + resumen + "» y no «Los " + PasosDelTrabajo + " pasos están bien»");
+            CerrarLaApp("(d2)", r, appEsperada);
+        }
+
+        /// <summary>[29-nov-2026] Lo que dijo el trabajo de cada paso en su registro («# resultado paso=N <clave>»), en orden: «1=…, 2=…».</summary>
+        private void ComprobarResultados(string et, List<string> r, string esperado)
+        {
+            string dicho = string.Join(", ", LoQueSeVe.Resultados(r).OrderBy(x => x.Key).Select(x => x.Key + "=" + x.Value).ToArray());
+            _i.Comprobar(dicho == esperado, et + " lo que dice el trabajo de cada paso en su registro: " + dicho + (dicho == esperado ? "" : " (se esperaba " + esperado + ")"));
         }
 
         // ---- Ayudas de los casos nuevos (20-oct-2026) ------------------------------------------------------------------
@@ -973,6 +1046,20 @@ namespace DDCoop.Lanzador.Probador
             var vistos = hijas.Where(h => h.Visible).Select(h => new Visto { Clase = h.Clase, Texto = h.Texto }).ToList();
             string problema = LoQueSeVe.Problema(vistos, r, aMitad, PasosDelTrabajo);
             _i.Comprobar(problema == null, et + " lo que se ve sin «Ver detalles» (" + vistos.Count(x => x.Texto.Length > 0) + " textos visibles) sale de su registro" +
+                                           (problema == null ? "" : ": " + problema));
+            CompararLosPasos(et, hijas, r, aMitad);
+        }
+
+        /// <summary>[29-nov-2026] Leves 5 y 6 de las rondas 1 y 2 del revisor: el estado (el icono) de cada paso de la tarjeta sale de lo que
+        /// dijo el trabajo en su registro («# resultado paso=N …»), leido desde fuera en el nombre accesible de la tarjeta (MSAA), y el Listo
+        /// dice «Los 5 pasos están bien» solo si los cinco estan comprobados (si no, el numero real). Probador\LoQueSeVe.cs.</summary>
+        private void CompararLosPasos(string et, List<Hija> hijas, List<string> r, bool aMitad)
+        {
+            var vistos = hijas.Where(h => h.Visible).Select(h => new Visto { Clase = h.Clase, Texto = h.Texto, Accesible = h.Texto.Length > 0 ? Nativo2.NombreAccesible(h.Hwnd) : null }).ToList();
+            string problema = LoQueSeVe.ProblemaDeLosPasos(vistos, r, aMitad, PasosDelTrabajo);
+            var res = LoQueSeVe.Resultados(r);
+            _i.Comprobar(problema == null, et + " el icono de cada paso de la tarjeta (su nombre accesible) y el resumen salen de lo que dijo el trabajo en su registro (" +
+                                           (res.Count == 0 ? "sin «# resultado»" : string.Join(", ", res.OrderBy(x => x.Key).Select(x => x.Key + "=" + x.Value).ToArray())) + ")" +
                                            (problema == null ? "" : ": " + problema));
         }
 
@@ -1315,6 +1402,34 @@ namespace DDCoop.Lanzador.Probador
 
         [DllImport("user32.dll", CharSet = CharSet.Unicode)]
         public static extern IntPtr SendMessageTimeoutW(IntPtr hwnd, uint msg, IntPtr w, IntPtr l, uint flags, uint ms, out IntPtr resultado);
+
+        [DllImport("oleacc.dll")]
+        private static extern int AccessibleObjectFromWindow(IntPtr hwnd, uint idObject, ref Guid riid, [MarshalAs(UnmanagedType.IUnknown)] out object acc);
+
+        /// <summary>[29-nov-2026] El nombre accesible (MSAA accName, lo que lee el Narrador) de una ventana de OTRO proceso, o null si no se
+        /// pudo leer. La tarjeta de pasos dice en el el estado con que pinta el icono de cada paso.</summary>
+        public static string NombreAccesible(IntPtr h)
+        {
+            try
+            {
+                var iid = new Guid("618736E0-3C3D-11CF-810C-00AA00389B71");   // IID_IAccessible
+                object acc;
+                if (AccessibleObjectFromWindow(h, 0xFFFFFFFC /* OBJID_CLIENT */, ref iid, out acc) != 0 || acc == null) return null;
+                try
+                {
+                    return acc.GetType().InvokeMember("accName", BindingFlags.GetProperty, null, acc, new object[] { 0 /* CHILDID_SELF */ }, CultureInfo.InvariantCulture) as string;
+                }
+                finally
+                {
+                    Marshal.ReleaseComObject(acc);
+                }
+            }
+            catch (Exception ex)
+            {
+                if (ex is COMException || ex is TargetInvocationException || ex is MissingMethodException || ex is InvalidCastException || ex is ArgumentException) return null;
+                throw;
+            }
+        }
 
         /// <summary>Una ventana visible de primer nivel del proceso cuyo titulo empieza por <paramref name="titulo"/> (null = cualquiera).</summary>
         public static IntPtr VentanaDe(int pid, string titulo)

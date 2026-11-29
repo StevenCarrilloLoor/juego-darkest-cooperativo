@@ -33,6 +33,11 @@ namespace DDCoop.Lanzador
         /// <summary>Solo al registro (lineas «# …» para las pruebas; no salen en la ventana).</summary>
         void Anotar(string texto);
 
+        /// <summary>[29-nov-2026] Como acabo el paso <paramref name="paso"/> (1 a 5), segun el trabajo: comprobado, no se sabe, simulado
+        /// (--comprobar), falta algo de la persona o fallo. Va al registro como «# resultado paso=N &lt;clave&gt;» y la ventana pinta con eso
+        /// el icono del paso (no lo deduce del orden). Se dice antes del titular final.</summary>
+        void Resultado(int paso, ResultadoDelPaso resultado);
+
         /// <summary>Se acabo: el codigo de salida, el motivo (para el registro) y si la ventana se cierra sola.</summary>
         void Terminar(int codigo, string motivo, bool cerrarSola);
 
@@ -71,6 +76,7 @@ namespace DDCoop.Lanzador
         private readonly BotonLienzo _accion;
         private readonly BotonLienzo _cerrar;
         private readonly List<string> _lineas = new List<string>();
+        private readonly Dictionary<int, ResultadoDelPaso> _resultados = new Dictionary<int, ResultadoDelPaso>();   // [29-nov-2026] lo que dijo el trabajo de cada paso
 
         private Tono _tono = Tono.Normal;
         private Aspecto _aspecto = Aspecto.Trabajando;
@@ -501,7 +507,7 @@ namespace DDCoop.Lanzador
         /// <summary>Vuelve a decidir que se ve (aspecto, tarjeta, textos derivados, botones) a partir de lo dicho, y lo coloca.</summary>
         private void Actualizar()
         {
-            var filas = VistaDePasos.Filas(_lineas, _terminado, _tono);
+            var filas = VistaDePasos.Filas(_lineas, _resultados, _terminado, _tono);
             _aspecto = VistaDePasos.AspectoDe(_terminado, _cerrarSola, _tono);
             bool listo = _aspecto == Aspecto.Listo;
             bool hayPasos = false;
@@ -516,7 +522,9 @@ namespace DDCoop.Lanzador
             _titular.Centrado = listo;
             _progreso.Text = _aspecto == Aspecto.Trabajando ? VistaDePasos.Progreso(filas, Trabajo.Pasos) : "";
             _textoListo.Text = listo ? VistaDePasos.TextoDelListo(filas) : "";
-            _resumenListo.Text = listo && VistaDePasos.TodosBien(filas, Trabajo.Pasos) ? "Los " + Trabajo.Pasos + " pasos están bien" : "";
+            // [29-nov-2026] «Los 5 pasos están bien» solo si el trabajo dijo «comprobado» de los cinco; si no, la frase con el numero real.
+            _resumenListo.Text = listo ? VistaDePasos.Resumen(filas, Trabajo.Pasos) : "";
+            _resumenListo.EstadoDeLaMarca = VistaDePasos.MarcaDelResumen(filas, Trabajo.Pasos);
 
             bool conTarjeta = _aspecto == Aspecto.Trabajando || _aspecto == Aspecto.Informe;
             _indicacion.Visible = _indicacion.Text.Length > 0 && !_verDetalles;
@@ -811,7 +819,8 @@ namespace DDCoop.Lanzador
         }
 
         // ---- IPantalla: cada cosa a la ventana (en su hilo) y al registro, cada linea con su clase delante: «titular: »,
-        // «indicación: », «paso: », «botón: », «pulsado: » o «# » (estas ultimas, solo para las pruebas) ----
+        // «indicación: », «paso: », «botón: », «pulsado: » o «# » (estas ultimas, solo para las pruebas; salvo «# resultado paso=N …», que
+        // [29-nov-2026] tambien pinta el icono de ese paso: Resultado) ----
 
         private void AlRegistro(string clase, string texto)
         {
@@ -866,6 +875,15 @@ namespace DDCoop.Lanzador
         public void Anotar(string texto)
         {
             _registro.Anotar(texto);
+        }
+
+        public void Resultado(int paso, ResultadoDelPaso resultado)
+        {
+            EnLaVentana("# ", VistaDePasos.Anotacion(paso, resultado), delegate
+            {
+                _resultados[paso] = resultado;
+                Actualizar();
+            });
         }
 
         public void Terminar(int codigo, string motivo, bool cerrarSola)

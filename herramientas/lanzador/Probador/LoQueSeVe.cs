@@ -10,6 +10,10 @@
 //      en Listo (se cierra sola), la ultima linea del ultimo paso (o su nombre si no tiene).
 // La regla de la tarjeta (que linea abre un paso) se reescribe aqui A PROPOSITO, sin llamar a VistaDePasos.cs: si las dos se separan,
 // falla. El aviso de «no la cierres» lo dice la propia ventana (no el trabajo): va en la lista y en el registro, pero no en la tarjeta.
+// [29-nov-2026] Y el ESTADO de cada paso (su icono): lo dice el trabajo en el registro («# resultado paso=N <clave>») y la tarjeta lo
+// lleva en su nombre accesible (lo que lee el Narrador, un paso por linea: «Paso N, <estado>: …»), que se lee desde fuera con MSAA.
+// ProblemaDeLosPasos compara las dos cosas (con las palabras escritas aqui otra vez A PROPOSITO, sin VistaDePasos), y que el Listo
+// diga «Los 5 pasos están bien» solo si el registro tiene los cinco «comprobado» y, si no, la frase con el numero real (ResumenEsperado).
 // Lo compilan el probador (probar-lanzador.ps1 y Arnes\mutantes-vista.ps1) y el arnes (Arnes\correr-arnes.ps1). C# 5.
 using System;
 using System.Collections.Generic;
@@ -25,6 +29,7 @@ namespace DDCoop.Lanzador.Probador
     {
         public string Clase;
         public string Texto;
+        public string Accesible;   // [29-nov-2026] su nombre accesible (MSAA accName), o null si no se leyo
     }
 
     internal static class LoQueSeVe
@@ -154,6 +159,8 @@ namespace DDCoop.Lanzador.Probador
 
                 if (v.Texto == titular || v.Texto == indicacion || botones.Contains(v.Texto) || rotulos.Contains(v.Texto) || lineas.Contains(v.Texto)) continue;
                 if (tarjetas.Contains(v.Texto) || progresos.Contains(v.Texto)) continue;
+                // [29-nov-2026] El resumen del Listo con el numero real («4 de 5 pasos comprobados; …»): solo el que sale de SU registro.
+                if (!aMitad && v.Texto == ResumenEsperado(registro, total)) continue;
                 if (v.Texto == resumen && todos) continue;
                 if (v.Texto == resumen) return "ensena «" + resumen + "» y su registro no tiene los pasos 1 a " + total + " (" + filas.Count + " pasos)";
                 return "ensena «" + Corto(v.Texto) + "» (" + v.Clase + "), que no esta en su registro";
@@ -175,6 +182,130 @@ namespace DDCoop.Lanzador.Probador
                 if (!vistos.Any(v => v.Texto == t)) return "en Listo no se ve la ultima linea del ultimo paso: «" + Corto(t) + "»";
             }
 
+            return null;
+        }
+
+        // ---- [29-nov-2026] Lo que dice el trabajo de cada paso (leves 5 y 6 de las rondas 1 y 2 del revisor) -----------------------
+
+        private static readonly Regex Resultado = new Regex("^# resultado paso=(\\d{1,2}) (comprobado|no-se-sabe|simulado|falta|fallo)$", RegexOptions.CultureInvariant);
+
+        /// <summary>Lo que dijo el trabajo de cada paso en este registro: N -> clave («comprobado», «no-se-sabe», «simulado», «falta», «fallo»).</summary>
+        public static Dictionary<int, string> Resultados(IEnumerable<string> registro)
+        {
+            var d = new Dictionary<int, string>();
+            foreach (var l in registro)
+            {
+                var m = Resultado.Match(l ?? "");
+                if (m.Success) d[int.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture)] = m.Groups[2].Value;
+            }
+
+            return d;
+        }
+
+        /// <summary>Las palabras con que la tarjeta dice el estado de un paso con ese resultado (escritas aqui A PROPOSITO otra vez).</summary>
+        public static string Palabras(string clave)
+        {
+            switch (clave)
+            {
+                case "comprobado": return "hecho y comprobado";
+                case "no-se-sabe": return "sin poder comprobarlo";
+                case "simulado": return "simulado (modo comprobar)";
+                case "falta": return "falta algo";
+                case "fallo": return "ha fallado";
+                default: return "?";
+            }
+        }
+
+        /// <summary>Lo que tiene que decir la tarjeta de cada paso segun ese trozo de registro: su resultado; si acabo (empezo otro) sin
+        /// resultado, «sin poder comprobarlo»; el ultimo sin resultado, «en curso» si no ha terminado o null (vale cualquiera: al terminar
+        /// lo decide el tono del titular, que no va al registro).</summary>
+        private static List<string> Esperado(IList<string> registro, List<string[]> filas)
+        {
+            var res = Resultados(registro);
+            bool fin = registro.Any(l => l.StartsWith("# fin ", StringComparison.Ordinal));
+            var r = new List<string>();
+            for (int k = 0; k < filas.Count; k++)
+            {
+                int n = int.Parse(filas[k][3], CultureInfo.InvariantCulture);
+                string clave;
+                if (res.TryGetValue(n, out clave)) r.Add(Palabras(clave));
+                else if (k < filas.Count - 1) r.Add("sin poder comprobarlo");
+                else r.Add(fin ? null : "en curso");
+            }
+
+            return r;
+        }
+
+        /// <summary>El resumen del Listo que corresponde a este registro: «Los 5 pasos están bien» SOLO si los pasos 1 a 5 tienen su
+        /// «comprobado»; si no, «N de 5 pasos comprobados» y, si alguno no se pudo comprobar, «; M sin poder comprobarlo(s)». "" sin pasos;
+        /// null si el ultimo paso no tiene resultado (no se puede saber desde el registro).</summary>
+        public static string ResumenEsperado(IList<string> registro, int total)
+        {
+            var filas = Pasos(registro.Where(l => l.StartsWith("paso: ", StringComparison.Ordinal)).Select(l => l.Substring(6)));
+            if (filas.Count == 0) return "";
+            var esperado = Esperado(registro, filas);
+            if (esperado.Any(e => e == null)) return null;
+            int comprobados = esperado.Count(e => e == "hecho y comprobado");
+            int noSe = esperado.Count(e => e == "sin poder comprobarlo");
+            bool cinco = filas.Count == total;
+            for (int k = 0; k < filas.Count && cinco; k++) cinco = filas[k][3] == (k + 1).ToString(CultureInfo.InvariantCulture);
+            if (cinco && comprobados == total) return "Los " + total.ToString(CultureInfo.InvariantCulture) + " pasos están bien";
+            return comprobados.ToString(CultureInfo.InvariantCulture) + " de " + total.ToString(CultureInfo.InvariantCulture) + " pasos comprobados" +
+                   (noSe == 0 ? "" : "; " + noSe.ToString(CultureInfo.InvariantCulture) + (noSe == 1 ? " sin poder comprobarlo" : " sin poder comprobarlos"));
+        }
+
+        private static readonly Regex LineaAccesible = new Regex("^Paso (\\d{1,2}), ([^:]+): ", RegexOptions.CultureInvariant);
+
+        /// <summary>null si (1) la tarjeta visible dice de cada paso, en su nombre accesible (el estado con el que pinta su icono), lo que
+        /// dice el registro y (2) en Listo se ve el resumen que corresponde al registro (y no otro: «Los 5 pasos están bien» con un paso
+        /// sin comprobar es un fallo). <paramref name="aMitad"/>: vale cualquier trozo del principio del registro (leido despues).</summary>
+        public static string ProblemaDeLosPasos(IEnumerable<Visto> visibles, IList<string> registro, bool aMitad, int total)
+        {
+            var vistos = visibles.Where(v => !string.IsNullOrEmpty(v.Texto)).ToList();
+            string conTarjeta = null, problema = null;
+            for (int k = aMitad ? 0 : registro.Count; k <= registro.Count; k++)
+            {
+                var trozo = registro.Take(k).ToList();
+                var filas = Pasos(trozo.Where(l => l.StartsWith("paso: ", StringComparison.Ordinal)).Select(l => l.Substring(6)));
+                if (filas.Count == 0) continue;
+                string tarjeta = Tarjeta(filas);
+                var v = vistos.FirstOrDefault(x => x.Texto == tarjeta);
+                if (v == null) continue;
+                conTarjeta = tarjeta;
+                if (v.Accesible == null)
+                {
+                    problema = "no se pudo leer el nombre accesible de la tarjeta (MSAA)";
+                    continue;
+                }
+
+                var dichos = v.Accesible.Replace("\r\n", "\n").Split('\n').Select(l => LineaAccesible.Match(l)).ToList();
+                var esperado = Esperado(trozo, filas);
+                bool igual = dichos.Count == filas.Count && dichos.All(m => m.Success);
+                for (int j = 0; j < filas.Count && igual; j++)
+                    igual = dichos[j].Groups[1].Value == filas[j][3] && (esperado[j] == null || dichos[j].Groups[2].Value == esperado[j]);
+                if (igual)
+                {
+                    problema = null;
+                    break;
+                }
+
+                problema = "la tarjeta dice de sus pasos «" + Corto(string.Join(" | ", dichos.Select(m => m.Success ? m.Groups[1].Value + ": " + m.Groups[2].Value : "?").ToArray())) +
+                           "» y su registro dice «" + string.Join(" | ", filas.Select((f, j) => f[3] + ": " + (esperado[j] ?? "(cualquiera)")).ToArray()) + "»";
+            }
+
+            if (problema != null) return problema;
+            if (conTarjeta == null && vistos.Any(v => v.Accesible != null && v.Accesible.StartsWith("Paso ", StringComparison.Ordinal) && LineaAccesible.IsMatch(v.Accesible)))
+                return "se ve una tarjeta de pasos que no es la de su registro";
+
+            // (2) El resumen del Listo.
+            string fin = registro.FirstOrDefault(l => l.StartsWith("# fin ", StringComparison.Ordinal));
+            bool listo = fin != null && fin.EndsWith(" cierre=solo", StringComparison.Ordinal);
+            string resumen = ResumenEsperado(registro, total);
+            var frase = new Regex("^(Los \\d+ pasos están bien|\\d+ de \\d+ pasos comprobados.*)$", RegexOptions.CultureInvariant);
+            foreach (var v in vistos)
+                if (frase.IsMatch(v.Texto) && resumen != null && v.Texto != resumen)
+                    return "ensena «" + v.Texto + "» y su registro dice «" + resumen + "»";
+            if (listo && !string.IsNullOrEmpty(resumen) && !vistos.Any(v => v.Texto == resumen)) return "en Listo no se ve «" + resumen + "»";
             return null;
         }
     }

@@ -1,6 +1,7 @@
 // Pruebas de lo que la ventana del lanzador saca de lo que dice el trabajo (src\DDCoop.Lanzador\VistaDePasos.cs, 28-nov-2026): la
 // tarjeta de pasos, el aspecto de cada estado del lienzo y el papel de cada parrafo de la indicacion. Sin ventanas ni disco. C# 5.
-// Las corre «probador logica» detras de PruebasDeLogica. Los textos son los de un lanzador.log real de probar-lanzador.ps1 (con el
+// [29-nov-2026] Y el estado de cada paso segun lo que dice el trabajo («# resultado»), el resumen del Listo y la comprobacion de
+// Probador\LoQueSeVe.cs que usan la e2e y el arnes (Resultados). Las corre «probador logica» detras de PruebasDeLogica. Los textos son los de un lanzador.log real de probar-lanzador.ps1 (con el
 // usuario cambiado a «amigo»).
 using System;
 using System.Collections.Generic;
@@ -123,7 +124,116 @@ namespace DDCoop.Lanzador.Probador
                 "Aviso de 1, 2 y 4 parrafos");
             i.Comprobar(VistaDePasos.Papeles(Aspecto.Informe, 3).All(x => x == PapelDelParrafo.Cuerpo) && VistaDePasos.Papeles(Aspecto.Trabajando, 2).All(x => x == PapelDelParrafo.Cuerpo) &&
                         VistaDePasos.Papeles(Aspecto.Listo, 0).Count == 0, "Informe, Trabajando y Listo: todo cuerpo; sin parrafos, nada");
+            Resultados(i);
             return i.Fallos;
+        }
+
+        private static Dictionary<int, ResultadoDelPaso> Dichos(params object[] pares)
+        {
+            var d = new Dictionary<int, ResultadoDelPaso>();
+            for (int k = 0; k + 1 < pares.Length; k += 2) d[(int)pares[k]] = (ResultadoDelPaso)pares[k + 1];
+            return d;
+        }
+
+        /// <summary>[29-nov-2026] Leves 5 y 6 de las rondas 1 y 2 del revisor: el estado de cada paso lo dice el TRABAJO («# resultado
+        /// paso=N &lt;clave&gt;» en el registro) y la ventana solo lo pinta. Con los textos de un registro real (el paso 3 con «Steam no dice
+        /// si está entero» es el de Revisor3.cs; lo de --comprobar, el de (a2)).</summary>
+        private static void Resultados(Informe i)
+        {
+            // La linea del registro: ida y vuelta, y nada que no lo sea.
+            bool idaYVuelta = true;
+            foreach (ResultadoDelPaso r in Enum.GetValues(typeof(ResultadoDelPaso)))
+            {
+                int p;
+                ResultadoDelPaso leido;
+                idaYVuelta &= VistaDePasos.LeerResultado("# " + VistaDePasos.Anotacion(3, r), out p, out leido) && p == 3 && leido == r;
+            }
+
+            int pp;
+            ResultadoDelPaso rr;
+            i.Comprobar(idaYVuelta && VistaDePasos.Anotacion(4, ResultadoDelPaso.NoSeSabe) == "resultado paso=4 no-se-sabe" && VistaDePasos.Anotacion(5, ResultadoDelPaso.Simulado) == "resultado paso=5 simulado",
+                "«# resultado paso=N <clave>»: las cinco claves (comprobado, no-se-sabe, simulado, falta, fallo) van y vuelven tal cual");
+            i.Comprobar(!VistaDePasos.LeerResultado("# resultado paso=3 bien", out pp, out rr) && !VistaDePasos.LeerResultado("resultado paso=3 comprobado", out pp, out rr) &&
+                        !VistaDePasos.LeerResultado("paso: # resultado paso=3 comprobado", out pp, out rr) && !VistaDePasos.LeerResultado(null, out pp, out rr) &&
+                        VistaDePasos.LeerResultado("# resultado paso=12 fallo", out pp, out rr) && pp == 12 && rr == ResultadoDelPaso.Fallo,
+                "una clave que no es de las cinco, sin «# », dentro de un «paso:» o null no se lee; dos cifras si");
+            i.Comprobar(VistaDePasos.EstadoDe(ResultadoDelPaso.Comprobado) == EstadoDelPaso.Hecho && VistaDePasos.EstadoDe(ResultadoDelPaso.NoSeSabe) == EstadoDelPaso.NoSeSabe &&
+                        VistaDePasos.EstadoDe(ResultadoDelPaso.Simulado) == EstadoDelPaso.Simulado && VistaDePasos.EstadoDe(ResultadoDelPaso.Falta) == EstadoDelPaso.Aviso &&
+                        VistaDePasos.EstadoDe(ResultadoDelPaso.Fallo) == EstadoDelPaso.Fallo, "solo «comprobado» se pinta con ✓; no se sabe, simulado, falta y fallo, cada uno con el suyo");
+
+            // El paso 3 con «Steam no dice si está entero»: el trabajo dice «no-se-sabe» y NO sale con ✓ aunque despues empiece el 4.
+            var steam = PrimeraVez().Select(l => l.StartsWith("   Bien: instalado en «D:", StringComparison.Ordinal)
+                ? "   Bien: instalado en «D:\\SteamLibrary\\steamapps\\common\\DarkestDungeon» (Steam no dice si está entero: lo comprueba el instalador)." : l).ToList();
+            var f3 = VistaDePasos.Filas(steam, Dichos(1, ResultadoDelPaso.Comprobado, 2, ResultadoDelPaso.Comprobado, 3, ResultadoDelPaso.NoSeSabe), false, Tono.Normal);
+            i.Comprobar(Estados(f3) == "1:Hecho,2:Hecho,3:NoSeSabe,4:EnCurso", "el paso 3 que «no se sabe» no lleva ✓ aunque ya empezo el 4: " + Estados(f3));
+            i.Comprobar(VistaDePasos.LineasVisibles(f3[2].Estado) == int.MaxValue && VistaDePasos.LineasVisibles(f3[0].Estado) == 1 && VistaDePasos.LineasVisibles(f3[3].Estado) == 1 &&
+                        VistaDePasos.LineasVisibles(EstadoDelPaso.SinConfirmar) == int.MaxValue, "la linea de un paso que «no se sabe» (y sin confirmar) se ensena entera; las demas, en una linea");
+
+            // Un paso que acabo y del que el trabajo no dijo nada: «no se sabe», nunca ✓ (no se afirma lo que nadie comprobo).
+            var sinDecir = VistaDePasos.Filas(PrimeraVez(), Dichos(1, ResultadoDelPaso.Comprobado, 3, ResultadoDelPaso.Comprobado), false, Tono.Normal);
+            i.Comprobar(Estados(sinDecir) == "1:Hecho,2:NoSeSabe,3:Hecho,4:EnCurso", "el paso 2 acabado sin resultado del trabajo: «no se sabe», no ✓: " + Estados(sinDecir));
+            i.Comprobar(Estados(VistaDePasos.Filas(PrimeraVez(), null, false, Tono.Normal)) == Estados(VistaDePasos.Filas(PrimeraVez(), false, Tono.Normal)), "sin resultados (null), como antes (el orden)");
+
+            // --comprobar (a2): los pasos 4 y 5 son lo que HARIA: «simulado», no ✓, tambien al terminar con tono Bien.
+            var comprobar = PrimeraVez().Take(13).ToList();
+            comprobar.AddRange(new[] { "   [modo comprobar] Lo copiaría a «C:\\Users\\amigo\\AppData\\Local\\DDCoop\\DDCoop-para-amigos-20261128b», comprobaría su huella, lo descomprimiría y ejecutaría su instalador.", "", "5. Abriría la App del cooperativo." });
+            var dichosA2 = Dichos(1, ResultadoDelPaso.Comprobado, 2, ResultadoDelPaso.Comprobado, 3, ResultadoDelPaso.Comprobado, 4, ResultadoDelPaso.Simulado, 5, ResultadoDelPaso.Simulado);
+            var fa2 = VistaDePasos.Filas(comprobar, dichosA2, true, Tono.Bien);
+            i.Comprobar(Estados(fa2) == "1:Hecho,2:Hecho,3:Hecho,4:Simulado,5:Simulado", "--comprobar: «Lo copiaría…» y «Abriría la App» salen como simulados, no con ✓: " + Estados(fa2));
+            i.Comprobar(Estados(VistaDePasos.Filas(PrimeraVez(), Dichos(4, ResultadoDelPaso.Fallo), false, Tono.Normal)).EndsWith("4:Fallo", StringComparison.Ordinal) &&
+                        Estados(VistaDePasos.Filas(PrimeraVez(), Dichos(4, ResultadoDelPaso.Falta), true, Tono.Mal)).EndsWith("4:Aviso", StringComparison.Ordinal),
+                "el resultado del ultimo paso manda sobre «en curso» y sobre el tono del titular");
+
+            // El Listo: «Los 5 pasos están bien» SOLO con los cinco comprobados; si no, el numero real.
+            var cinco = PrimeraVez();
+            cinco.AddRange(new[] { "   Instalado. La próxima vez, «Cooperativo Darkest Dungeon» del escritorio va directo a la App.", "", "5. Abriendo la App del cooperativo…", "   Abierta. Esta ventana se cierra sola." });
+            var todos = Dichos(1, ResultadoDelPaso.Comprobado, 2, ResultadoDelPaso.Comprobado, 3, ResultadoDelPaso.Comprobado, 4, ResultadoDelPaso.Comprobado, 5, ResultadoDelPaso.Comprobado);
+            var bien5 = VistaDePasos.Filas(cinco, todos, true, Tono.Bien);
+            i.Comprobar(VistaDePasos.Resumen(bien5, 5) == "Los 5 pasos están bien" && VistaDePasos.MarcaDelResumen(bien5, 5) == EstadoDelPaso.Hecho, "los cinco comprobados: «Los 5 pasos están bien» con ✓");
+            var sinSha = new Dictionary<int, ResultadoDelPaso>(todos);
+            sinSha[4] = ResultadoDelPaso.NoSeSabe;
+            var f4 = VistaDePasos.Filas(cinco, sinSha, true, Tono.Bien);
+            i.Comprobar(!VistaDePasos.TodosBien(f4, 5) && VistaDePasos.Resumen(f4, 5) == "4 de 5 pasos comprobados; 1 sin poder comprobarlo" && VistaDePasos.MarcaDelResumen(f4, 5) == EstadoDelPaso.NoSeSabe,
+                "el paso 4 sin su .sha256 («no-se-sabe»): no dice «Los 5 pasos están bien» sino «" + VistaDePasos.Resumen(f4, 5) + "»");
+            var dos = new Dictionary<int, ResultadoDelPaso>(sinSha);
+            dos[3] = ResultadoDelPaso.NoSeSabe;
+            i.Comprobar(VistaDePasos.Resumen(VistaDePasos.Filas(cinco, dos, true, Tono.Bien), 5) == "3 de 5 pasos comprobados; 2 sin poder comprobarlos", "dos sin comprobar: «3 de 5 pasos comprobados; 2 sin poder comprobarlos»");
+            var lenta = new Dictionary<int, ResultadoDelPaso>(todos);
+            lenta[5] = ResultadoDelPaso.NoSeSabe;
+            i.Comprobar(VistaDePasos.Resumen(VistaDePasos.Filas(cinco, lenta, true, Tono.Normal), 5) == "4 de 5 pasos comprobados; 1 sin poder comprobarlo",
+                "la App que tarda (paso 5 «no-se-sabe»): «4 de 5 pasos comprobados; 1 sin poder comprobarlo»");
+            var cuatro = new Dictionary<int, ResultadoDelPaso>(todos);
+            cuatro.Remove(5);
+            i.Comprobar(VistaDePasos.Resumen(VistaDePasos.Filas(cinco.Take(cinco.Count - 2).ToList(), cuatro, true, Tono.Bien), 5) == "4 de 5 pasos comprobados" && VistaDePasos.Resumen(new List<FilaDePaso>(), 5) == "",
+                "con cuatro pasos comprobados de cinco, el numero real; sin pasos, nada");
+
+            // La comprobacion de las pruebas (LoQueSeVe, la que usan la e2e y el arnes) ve lo que tiene que ver. Registro de pega.
+            var reg = new List<string> { "# inicio pid=1", "paso: 1. Uno", "paso:    bien", "# resultado paso=1 comprobado", "paso: 2. Dos", "paso:    no lo sé", "# resultado paso=2 no-se-sabe", "paso: 3. Tres", "paso:    algo" };
+            string tarjeta = "1. Uno\r\nbien\r\n2. Dos\r\nno lo sé\r\n3. Tres\r\nalgo";
+            Func<string, string, string> accesible = delegate(string e2, string e3) { return "Paso 1, hecho y comprobado: Uno. bien\r\nPaso 2, " + e2 + ": Dos. no lo sé\r\nPaso 3, " + e3 + ": Tres. algo"; };
+            Func<string, List<Visto>> tarjetaQueDice = delegate(string acc) { return new List<Visto> { new Visto { Clase = "WindowsForms10.Window", Texto = tarjeta, Accesible = acc } }; };
+            i.Comprobar(LoQueSeVe.ProblemaDeLosPasos(tarjetaQueDice(accesible("sin poder comprobarlo", "en curso")), reg, false, 5) == null,
+                "LoQueSeVe: acepta la tarjeta que dice de cada paso lo que dice su registro");
+            string conCheck = LoQueSeVe.ProblemaDeLosPasos(tarjetaQueDice(accesible("hecho y comprobado", "en curso")), reg, false, 5);
+            i.Comprobar(conCheck != null, "LoQueSeVe: ve un ✓ donde el registro dice «no-se-sabe»: " + conCheck);
+            i.Comprobar(LoQueSeVe.ProblemaDeLosPasos(tarjetaQueDice(null), reg, false, 5) != null && LoQueSeVe.ProblemaDeLosPasos(tarjetaQueDice(accesible("sin poder comprobarlo", "hecho y comprobado")), reg, false, 5) != null,
+                "LoQueSeVe: sin nombre accesible, o con el paso en curso dado por hecho, tampoco vale");
+            var regListo = new List<string>(reg) { "# resultado paso=3 comprobado", "paso: 4. Cuatro", "# resultado paso=4 comprobado", "paso: 5. Cinco", "paso:    Abierta.", "# resultado paso=5 comprobado", "# fin codigo=0 motivo=app-abierta cierre=solo" };
+            Func<string, List<Visto>> listoQueDice = delegate(string frase) { return new List<Visto> { new Visto { Clase = "x", Texto = "Abierta." }, new Visto { Clase = "x", Texto = frase } }; };
+            i.Comprobar(LoQueSeVe.ResumenEsperado(regListo, 5) == "4 de 5 pasos comprobados; 1 sin poder comprobarlo" &&
+                        LoQueSeVe.ResumenEsperado(regListo.Select(l => l.Replace("no-se-sabe", "comprobado")).ToList(), 5) == "Los 5 pasos están bien",
+                "LoQueSeVe: el resumen que corresponde al registro («" + LoQueSeVe.ResumenEsperado(regListo, 5) + "»; con los cinco comprobados, «Los 5 pasos están bien»)");
+            i.Comprobar(LoQueSeVe.ProblemaDeLosPasos(listoQueDice("4 de 5 pasos comprobados; 1 sin poder comprobarlo"), regListo, false, 5) == null &&
+                        LoQueSeVe.Problema(listoQueDice("4 de 5 pasos comprobados; 1 sin poder comprobarlo"), regListo, false, 5) == null,
+                "LoQueSeVe: en Listo acepta el resumen con el numero real (y lo cuenta como rotulo del registro)");
+            i.Comprobar(LoQueSeVe.ProblemaDeLosPasos(listoQueDice("Los 5 pasos están bien"), regListo, false, 5) != null && LoQueSeVe.Problema(listoQueDice("3 de 5 pasos comprobados"), regListo, false, 5) != null &&
+                        LoQueSeVe.ProblemaDeLosPasos(new List<Visto> { new Visto { Clase = "x", Texto = "Abierta." } }, regListo, false, 5) != null,
+                "LoQueSeVe: «Los 5 pasos están bien» con un paso sin comprobar, otra cifra, o el Listo sin resumen, no valen");
+
+            // Cada estado se dice con sus palabras (Narrador y pruebas), todas distintas.
+            var palabras = Enum.GetValues(typeof(EstadoDelPaso)).Cast<EstadoDelPaso>().Select(e => VistaDePasos.Llano(e)).ToList();
+            i.Comprobar(palabras.Distinct().Count() == palabras.Count && VistaDePasos.Llano(EstadoDelPaso.Hecho) == "hecho y comprobado" && VistaDePasos.Llano(EstadoDelPaso.NoSeSabe) == "sin poder comprobarlo" &&
+                        VistaDePasos.Llano(EstadoDelPaso.Simulado) == "simulado (modo comprobar)", "cada estado con sus palabras, todas distintas: " + string.Join(" | ", palabras.ToArray()));
         }
     }
 }
