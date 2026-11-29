@@ -6,7 +6,7 @@ Que hace:
   [0] lab.py huella (51 ficheros, e3886ab2...) y lab.py estado (F no puede estar viva); puertos 34333/33333/34334; el paquete
       tiene que llevar al lado su huella de referencia (<zip>.sha256, de crear-paquete.ps1) y cuadrar con ella (no se cambia).
   [1] compila el probador (herramientas\lanzador\Probador + src\DDCoop.Lanzador\Logica.cs y VistaDePasos.cs) con el csc.exe de
-      Windows y corre sus pruebas de LOGICA (y las de lo que ensena la ventana, 28-nov-2026); con -Mutantes, ademas, 14 copias ROTAS a proposito de Logica.cs: cada una tiene que hacer fallar
+      Windows y corre sus pruebas de LOGICA (y las de lo que ensena la ventana, 28-nov-2026); con -Mutantes, ademas, 16 copias ROTAS a proposito de Logica.cs: cada una tiene que hacer fallar
       las pruebas (la fuente no se toca: los mutantes son copias en la carpeta de la prueba).
   [2] el e2e (probador e2e): copia el lanzador y el paquete a <carpeta>\prueba\publica (hace de C:\Users\Public\Documents\
       Cooperativo Darkest) y usa <carpeta>\prueba\local\DDCoop como carpeta de trabajo (hace de %LOCALAPPDATA%\DDCoop):
@@ -19,7 +19,9 @@ Que hace:
       (c) la segunda vez va directo a la App; (i) con la App abierta: el lanzador no abre otra (la pide ver) y la App abierta otra
       vez a mano sale con 3 sin tocar nada; (d0) con la App vieja abierta y un zip mas nuevo, para y pide cerrarla; (d) con el zip
       mas nuevo de pega (otro nombre, mismo contenido) vuelve a instalar sin borrar la version anterior y la nueva HEREDA sus datos
-      (nombre, identidad) sin seguir enlaces ni copiar juego\raiz-espejo; (g) el fallo del instalador: que falla y UNA salida.
+      (nombre, identidad) sin seguir enlaces ni copiar juego\raiz-espejo; (g) el fallo del instalador: que falla y UNA salida;
+      [29-nov-2026] (d2) un paquete sin su .sha256 y (d3)-(d6) y (n2) los arranques siguientes (lo que no se pudo comprobar no
+      se da por comprobado).
       En cada caso compara lo que dijo la ventana (leida desde fuera con WM_GETTEXT) con su registro, y mira lo que quedo en disco.
   [3] al acabar: ningun proceso de la prueba vivo, huella intacta, F sin vivir; copia la evidencia a
       herramientas\lanzador\ejecuciones\<sello>\.

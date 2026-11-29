@@ -4,7 +4,8 @@
 enseña en cada estado y por qué, y cómo se comprueba. **Cuándo leerlo:** antes de tocar `src\DDCoop.Lanzador\Ventana.cs`,
 `Controles.cs`, `Lienzo.cs` o `VistaDePasos.cs`, o un texto que el lanzador dice (`Trabajo.cs`).
 **Estado:** VIVO — comprobado el 29-nov-2026 con `probar-lanzador.ps1` y el arnés (abajo), y corregido ese mismo día con lo que
-encontró el revisor en contexto limpio en sus rondas 1 y 2 (secciones «Corrección del 29-nov-2026» y «Ronda 3 del 29-nov-2026»).
+encontró el revisor en contexto limpio en sus rondas 1, 2 y 3 (secciones «Corrección del 29-nov-2026», «Ronda 3 del 29-nov-2026» y
+«Ronda 4 del 29-nov-2026»).
 **Fuente de verdad:** el código de `src\DDCoop.Lanzador\` y lo que deja `herramientas\lanzador\Arnes\correr-arnes.ps1`.
 **Sirve para:** cambiar la ventana sin romper el contrato con las pruebas ni inventar datos.
 
@@ -13,7 +14,10 @@ encontró el revisor en contexto limpio en sus rondas 1 y 2 (secciones «Correcc
 - El aspecto lo manda el lienzo que aprobó el dueño el 28-nov-2026 («Dale con todo»): seis estados de 640 x 460 (primera vez,
   listo, fallo, OneDrive, falta el programa de Microsoft, falta el juego). Commits `a5fc424` (ventana) y `9ae0509` (pruebas y arnés);
   corrección tras el revisor en contexto limpio (29-nov-2026): `f6e3866` (ventana) y `44f8ed9` (pruebas); ronda 3 (29-nov-2026):
-  `ab7f0fa` (restaurar con otro alto), `741f9f7` (el estado de cada paso lo dice el trabajo) y el commit de este documento.
+  `ab7f0fa` (restaurar con otro alto), `741f9f7` (el estado de cada paso lo dice el trabajo) y `d38d8e3`; ronda 4 (29-nov-2026):
+  `8f29d0b` (cerrar «Ver detalles» devuelve el cuerpo), `06a6142` (el Listo dice cuál no se pudo comprobar y por qué), `cdf2cb6`
+  (los arranques siguientes no dan por comprobado lo que no se comprobó), `dc372b2` (ningún ✓ sin su «comprobado»), `61d08f0` (al
+  crecer, entera en el área de trabajo) y el commit de este documento.
 - **La ventana solo enseña textos que ya van al registro** (`lanzador.log`), tal cual; lo único suyo son los rótulos de los
   controles («Ver detalles», «Cerrar», «Paso N de 5», el resumen del Listo) y los iconos de estado de la tarjeta. Desde el
   29-nov-2026 (ronda 3) **el estado de cada paso lo dice el TRABAJO** (`IPantalla.Resultado`, al registro como
@@ -37,13 +41,14 @@ encontró el revisor en contexto limpio en sus rondas 1 y 2 (secciones «Correcc
 | `src\DDCoop.Lanzador\Ventana.cs` | `IPantalla` (un método nuevo el 29-nov-2026, `Resultado`, que solo AÑADE una línea `# resultado …` al registro) y la ventana: estado, maquetación, barra de título, teclado, crecer/encoger/desplazar, minimizar y restaurar. |
 | `src\DDCoop.Lanzador\Controles.cs` | Las piezas dibujadas: `Titular` y `Indicacion` (Label), `TarjetaDePasos`, `TextoSuelto`, `Emblema`, `BotonLienzo` (Button), `BarraDeTitulo`, `MarcoDelDetalle` (el TextBox), `CuerpoDesplazable`. |
 | `src\DDCoop.Lanzador\Lienzo.cs` | `Paleta` (colores con nombre), `Letras` (tamaños del lienzo x zoom), `Texto` (parte las líneas: en espacios y tras `\`, `/`, `-`), `Dibujo` (iconos del lienzo), `Marca` (el logo). |
-| `src\DDCoop.Lanzador\VistaDePasos.cs` | Lógica pura (la compila también el probador): pasos de la tarjeta, aspecto de cada estado, papel de cada párrafo. Aquí viven `enum Tono`, `EstadoDelPaso` y (29-nov-2026) `ResultadoDelPaso`, la línea `# resultado` (`Anotacion`, `LeerResultado`), el estado de cada paso con lo que dijo el trabajo (`Filas` con resultados), el resumen del Listo (`Resumen`, `MarcaDelResumen`), las palabras de cada estado (`Llano`) y cuántas líneas se ven de un paso (`LineasVisibles`). |
-| `src\DDCoop.Lanzador\Trabajo.cs` | Cambios para la ventana: `Tono.Aviso` en los estados en que falta algo de la persona, `internal const int Pasos = 5` y (29-nov-2026) `Acabar(paso, resultado)` al final de cada paso (y `Fallo` del paso en curso si salta una excepción), más una línea NUEVA al acabar el paso 4 sin su `.sha256`. Ninguna línea que ya existía cambia de texto. |
+| `src\DDCoop.Lanzador\VistaDePasos.cs` | Lógica pura (la compila también el probador): pasos de la tarjeta, aspecto de cada estado, papel de cada párrafo. Aquí viven `enum Tono`, `EstadoDelPaso` y (29-nov-2026) `ResultadoDelPaso`, la línea `# resultado` (`Anotacion`, `LeerResultado`), el estado de cada paso con lo que dijo el trabajo (`Filas` con resultados; ronda 4: ningún ✓ sin su `comprobado`), el resumen del Listo (`Resumen`, `MarcaDelResumen`) y, ronda 4, lo que el Listo enseña debajo (`PorQueDelListo`), las palabras de cada estado (`Llano`), cuántas líneas se ven de un paso (`LineasVisibles`) y (ronda 4) `Colocacion.AlCambiarDeAlto` (dónde queda la ventana al crecer o encoger). |
+| `src\DDCoop.Lanzador\Trabajo.cs` | Cambios para la ventana: `Tono.Aviso` en los estados en que falta algo de la persona, `internal const int Pasos = 5` y (29-nov-2026) `Acabar(paso, resultado)` al final de cada paso (y `Fallo` del paso en curso si salta una excepción), más una línea NUEVA al acabar el paso 4 sin su `.sha256`. Ronda 4: la marca `instalado.txt` deja constancia de si se comprobó la huella (`huella de referencia=`; se escribe aparte y se renombra) y, con un paquete ya preparado, `HuellaDeLoPreparado` decide el resultado del paso 4 (comprobado solo si consta o si su `.sha256` cuadra ahora). Ninguna línea que ya existía cambia de texto. |
+| `src\DDCoop.Lanzador\Logica.cs` | [ronda 4] `HuellaInstalada`: lo que dice un `instalado.txt` de la huella de lo instalado y si se comprobó al instalar (con sus pruebas en `PruebasDeLogica.cs` y los mutantes M15 y M16 de `probar-lanzador.ps1`). |
 | `herramientas\lanzador\compilar-lanzador.ps1` | Mete `recursos\logo.ico` también como recurso `DDCoop.Lanzador.logo.ico` (la ventana lo dibuja a 16, 48 y 96 px). |
 | `herramientas\lanzador\Probador\PruebasDeLaVentana.cs` | Comprobaciones de `VistaDePasos.cs` y (29-nov-2026) de la propia comprobación de `LoQueSeVe.cs` (corren con `probador logica`). |
-| `herramientas\lanzador\Probador\LoQueSeVe.cs` | [29-nov-2026] Lo que se ve sin «Ver detalles» = lo que dice el registro. Reescribe A PROPÓSITO la regla de la tarjeta (sin llamar a `VistaDePasos`). Lo usan el e2e (`CompararLoQueSeVe`, y en (b) a mitad de instalar) y el arnés (`SeVe`). Lo compilan `probar-lanzador.ps1`, `Arnes\mutantes-vista.ps1` y `Arnes\correr-arnes.ps1`. Ronda 3: `Resultados`, `ResumenEsperado` y `ProblemaDeLosPasos` (el estado de cada paso, leído en el nombre accesible de la tarjeta, = su `# resultado`; el resumen del Listo, el que sale del registro), con las palabras escritas otra vez a propósito. |
-| `herramientas\lanzador\Probador\Probador.cs` | El e2e. Ronda 3: `CompararLosPasos` en cada caso que lee la ventana (MSAA desde fuera: `Nativo2.NombreAccesible`), `ComprobarResultados` (los `# resultado` de cada caso) y dos casos nuevos: (f4) Steam que no dice si el juego está entero y (d2) un paquete sin su `.sha256`. |
-| `herramientas\lanzador\Arnes\` | Capturas y comprobaciones de la ventana (sección «Cómo verificar»). Ronda 3: sección 7 (restaurar con otro alto, Win32 frente a Bounds), 8 (lo que no se sabe y lo simulado, iconos píxel a píxel, contraste) y 9 («Ver detalles» con letra grande); `FueraDeSuSitio` en «nada cortado»; 5.º argumento `solo-resultados` (solo la sección 8, para los mutantes). |
+| `herramientas\lanzador\Probador\LoQueSeVe.cs` | [29-nov-2026] Lo que se ve sin «Ver detalles» = lo que dice el registro. Reescribe A PROPÓSITO la regla de la tarjeta (sin llamar a `VistaDePasos`). Lo usan el e2e (`CompararLoQueSeVe`, y en (b) a mitad de instalar) y el arnés (`SeVe`). Lo compilan `probar-lanzador.ps1`, `Arnes\mutantes-vista.ps1` y `Arnes\correr-arnes.ps1`. Ronda 3: `Resultados`, `ResumenEsperado` y `ProblemaDeLosPasos` (el estado de cada paso, leído en el nombre accesible de la tarjeta, = su `# resultado`; el resumen del Listo, el que sale del registro), con las palabras escritas otra vez a propósito. Ronda 4: `PorQueEsperado` y `ProblemaDelPorQue` (en Listo se ve, entera, la línea de cada paso que no se pudo comprobar) y `ProblemaDeLosPasos` más estricta (ningún ✓ ni «Los N pasos están bien» sin su `comprobado`). |
+| `herramientas\lanzador\Probador\Probador.cs` | El e2e. Ronda 3: `CompararLosPasos` en cada caso que lee la ventana (MSAA desde fuera: `Nativo2.NombreAccesible`), `ComprobarResultados` (los `# resultado` de cada caso) y dos casos nuevos: (f4) Steam que no dice si el juego está entero y (d2) un paquete sin su `.sha256`. Ronda 4: (d3) el segundo arranque con ese paquete, (n2) sin ningún zip junto al lanzador, (d4) con su `.sha256` puesto después, (d5) una instalación de una entrega anterior con el `.sha256` y (d6) sin él (`SegundoArranque`); en (b) la constancia de la huella en `instalado.txt` y en (c) el caso feliz con los cinco comprobados. |
+| `herramientas\lanzador\Arnes\` | Capturas y comprobaciones de la ventana (sección «Cómo verificar»). Ronda 3: sección 7 (restaurar con otro alto, Win32 frente a Bounds), 8 (lo que no se sabe y lo simulado, iconos píxel a píxel, contraste) y 9 («Ver detalles» con letra grande); `FueraDeSuSitio` en «nada cortado»; 5.º argumento `solo-resultados` (solo la sección 8, para los mutantes). Ronda 4: sección 10 (cerrar «Ver detalles» devuelve el cuerpo; 5.º argumento `solo-volver`), y en la 8 el Listo con cuál no se pudo comprobar (`PorQueEntero`), el segundo arranque (d3) y el último paso sin su `# resultado` (`SinResultadoDelUltimo`). |
 
 ## Qué enseña cada estado
 
@@ -52,7 +57,7 @@ encontró el revisor en contexto limpio en sus rondas 1 y 2 (secciones «Correcc
 | Estado del lienzo | Llamadas de `IPantalla` que lo producen (motivo del `# fin`) | Aspecto | Qué se ve |
 |---|---|---|---|
 | «Main» (primera vez) | `Titular("Preparando el cooperativo (solo la primera vez)…", Normal)`, `Decir` de cada paso, sin `Terminar` | Trabajando | Logo 48 + titular; tarjeta con los pasos empezados; «Ver detalles» y «Paso N de 5». Si se intenta cerrar mientras instala (`Ocupado(true)`): el aviso «(Espera, no la cierres todavía…)» ENTERO en un recuadro de borde oro, encima de la tarjeta, hasta `Ocupado(false)` |
-| «Listo» | `Titular("Listo: la App del cooperativo está abierta", Bien)` + `Terminar(0, …, cerrarSola: true)` (`app-abierta`, `app-ya-abierta`, `app-lenta`) | Listo | Logo 96, titular centrado, la última línea del paso 5, el resumen («Los 5 pasos están bien» con ✓ SOLO si el trabajo dijo `comprobado` de los cinco; si no, p. ej. «4 de 5 pasos comprobados; 1 sin poder comprobarlo» con la marca de «no se sabe») y «Cerrar» |
+| «Listo» | `Titular("Listo: la App del cooperativo está abierta", Bien)` + `Terminar(0, …, cerrarSola: true)` (`app-abierta`, `app-ya-abierta`, `app-lenta`) | Listo | Logo 96, titular centrado, la última línea del paso 5, el resumen («Los 5 pasos están bien» con ✓ SOLO si el trabajo dijo `comprobado` de los cinco; si no, p. ej. «4 de 5 pasos comprobados; 1 sin poder comprobarlo» con la marca de «no se sabe») y, desde la ronda 4, debajo y ENTERA, la última línea de cada paso que no se pudo comprobar (menos el último; p. ej. «Lo que no he podido comprobar: que el paquete sea el que preparó Steven (…)»), y «Cerrar» |
 | «Fallo» | `Titular(…, Mal)` + `Indicar` + (casi siempre) `Boton("Abrir la carpeta del registro", …)` + `Terminar(1, …)` (`instalador codigo=N`, `sin-paquete`, `huella-*`, `ruta-larga`, `zip-danado`, `copia-distinta`, `descompresion-incompleta`, `paquete-incompleto`, `sin-app`, `app-cerrada`, `excepcion`, `uso`) | Fallo | Icono de error + titular rojo; el 1.er párrafo de la indicación en la caja roja, el resto como cuerpo; «Ver detalles», «Cerrar» y la acción |
 | «OneDrive» | `Titular("Entra con tu otro usuario de Windows para jugar", Aviso)` + `Indicar` (3 párrafos) + `Boton` (`documentos`) | Aviso | Logo + titular oro; párrafo 1 cuerpo, 2 en recuadro, 3 nota tenue |
 | «FaltaPrograma» | `Titular("Falta un programa gratuito de Microsoft", Aviso)` + `Indicar` (1 párrafo) + `Boton` (`runtime`) | Aviso | Logo + titular; el párrafo como cuerpo |
@@ -75,7 +80,12 @@ encontró el revisor en contexto limpio en sus rondas 1 y 2 (secciones «Correcc
 
   Un paso que ya acabó (empezó otro) y del que el trabajo no dijo nada se pinta como «no se sabe», nunca con ✓
   (`VistaDePasos.Filas` con resultados). El último sin resultado: en curso mientras trabaja; al terminar, por el tono del último
-  titular (Normal = «sin confirmar», con el icono de «no se sabe»). Nombre y última línea van en UNA línea con «…» (así la tarjeta no
+  titular (Normal = «sin confirmar», con el icono de «no se sabe»), **pero nunca con ✓** (ronda 4: con tono Bien y sin su
+  `comprobado`, también «sin confirmar»; ningún paso lleva ✓ sin su `# resultado paso=N comprobado`).
+  Con un paquete ya preparado (los arranques siguientes: «Ya está preparado…» o, sin el zip junto al lanzador, «uso ese») el paso 4
+  es `comprobado` solo si su `instalado.txt` dice que la huella se comprobó al instalar (`huella de referencia=<la misma huella que
+  sha256=>`) o si su `.sha256` está ahora junto al lanzador y cuadra con lo instalado (entonces dice «Huella del paquete comprobada:
+  …», la línea de siempre); si no, `no-se-sabe` y la línea «Lo que no he podido comprobar: …» (ronda 4). Nombre y última línea van en UNA línea con «…» (así la tarjeta no
   cambia de alto mientras se trabaja), **salvo la última línea de un paso que «no se sabe»: entera, partida en las líneas que haga
   falta, nunca con «…»** (`VistaDePasos.LineasVisibles`). Enteros, en «Ver detalles», en el registro y en el `Text` de la tarjeta (lo
   que leen las pruebas). Sin su `.sha256`, al acabar el paso 4 el trabajo dice una línea NUEVA, «Lo que no he podido comprobar: que el
@@ -110,7 +120,10 @@ encontró el revisor en contexto limpio en sus rondas 1 y 2 (secciones «Correcc
 | Titular a 26 px; si no cabe en una línea, a 24 | Como el titular largo de «OneDrive» del lienzo (24 px, dos líneas). |
 | Zoom = escala de Windows x «Hacer el texto más grande» (`HKCU\Software\Microsoft\Accessibility\TextScaleFactor`, o la letra de los mensajes de Windows si es mayor; 1 a 2,25) | Todo escala igual (letras, márgenes, iconos), así la maquetación es la del lienzo a cualquier tamaño. El proceso declara que entiende la escala (`Programa.cs`). |
 | Tamaño: 640 x 460 x zoom (máx. 92 % de la pantalla); crece si no cabe; al terminar encoge hasta lo que necesita (nunca menos de la base); si aun así no cabe, el cuerpo se desplaza (rueda, y Tab + flechas / Av Pág / Re Pág / Inicio / Fin) | Que no se corte nada. Mientras trabaja no encoge para que no dé saltos. Hasta la ronda 3 esto fallaba al restaurar la ventana con otro alto (fila de arriba); desde `ab7f0fa`, el arnés lo comprueba con la posición REAL de cada hija (`FueraDeSuSitio`), no solo con Bounds. |
-| «Ver detalles»: el marco ocupa lo que queda bajo la cabecera si son al menos 120 px x zoom o tres líneas de la lista; si no, todo el alto que se ve del cuerpo, y al abrirlo se pone a la vista (`Ventana.MaquetarCuerpo` y `CambiarVista`) | Leve 3 de la ronda 2 del revisor: con letra enorme (zoom 4,5) el mínimo de 120 px x zoom sacaba el marco por abajo y había que desplazar el cuerpo Y la lista. Ahora solo se desplaza la lista (MEDIDO a zoom 1 a 4,5: arnés, sección 9). La rama «todo el alto que se ve» no la recorre ningún caso medido (haría falta menos de tres líneas bajo la cabecera): SUPUESTO. |
+| [ronda 4] Al crecer o encoger, la ventana cambia por igual arriba y abajo y se queda ENTERA dentro del área de trabajo de su pantalla; si no cabe entera, el pie (los botones) a la vista (`Colocacion.AlCambiarDeAlto`). Con `--fuera-de-pantalla` no se mueve | Leve 7 de la ronda 3 del revisor: subía la mitad de lo que crecía sin mirar el borde de abajo; arrastrada hacia abajo, el pie quedaba bajo el área de trabajo. Función pura probada sin enseñar la ventana (casos y propiedades en 912 casos). Fuera de la pantalla se queda en -32000: meterla en la pantalla la enseñaría en el escritorio y rompería las pruebas. |
+| «Ver detalles»: el marco ocupa lo que queda bajo la cabecera si son al menos 120 px x zoom o tres líneas de la lista; si no, todo el alto que se ve del cuerpo, y al abrirlo se pone a la vista (`Ventana.MaquetarCuerpo` y `CambiarVista`). Al cerrarlo (con el enlace, o porque llega la indicación o se termina), el cuerpo vuelve a donde estaba al abrirlo (ronda 4) | Leve 3 de la ronda 2 del revisor: con letra enorme (zoom 4,5) el mínimo de 120 px x zoom sacaba el marco por abajo y había que desplazar el cuerpo Y la lista. Ahora solo se desplaza la lista (MEDIDO a zoom 1 a 4,5: arnés, sección 9). La rama «todo el alto que se ve» SÍ se recorre: la midió el revisor de la ronda 3 (su caso C: OneDrive, FaltaJuego y juego-a-medias a zoom 4,5, marco entero a la vista). Leve 1 de la ronda 3 del revisor: al cerrar, el cuerpo se quedaba desplazado (461 px en OneDrive a zoom 4,5: el titular fuera de la vista); arnés, sección 10. |
+| [ronda 4] En Listo, debajo del resumen, la última línea (entera, del registro) de cada paso que no se pudo comprobar; la frase del resumen no cambia | Leve 2 de la ronda 3 del revisor: «4 de 5 pasos comprobados; 1 sin poder comprobarlo» no decía cuál ni por qué. La frase se deja como estaba porque dos comprobaciones existentes la exigen tal cual (`Probador.cs` (d2) y la sección 8 del arnés) y no se editan; lo nuevo son líneas del trabajo tal cual, sin texto propio de la ventana. El Listo se cierra solo en 1,5 s: plazo del dueño, no se toca. |
+| [ronda 4] La marca `instalado.txt` deja constancia de si la huella se comprobó (`huella de referencia=<huella>` o `=no había`), escrita aparte y renombrada; con un paquete ya preparado, el paso 4 es `comprobado` solo si consta o si su `.sha256` cuadra AHORA con lo instalado | Leve 3 de la ronda 3 del revisor: el segundo arranque con un paquete instalado sin su `.sha256` decía «Los 5 pasos están bien». Una instalación de una entrega anterior (sin la constancia) se trata igual: comprobada solo si su `.sha256` cuadra ahora; si no, «no se sabe». El camino «Ya está preparado» solo lee (no reescribe la marca). Los pasos 1, 2, 3 y 5 se miden en cada arranque. |
 | El estado de cada paso lo dice el trabajo (`IPantalla.Resultado` → `# resultado paso=N <clave>`), no el orden | Leves 5 y 6 de las rondas 1 y 2 del revisor (decisión del dueño sin respuesta: se implementó la recomendada; el dueño corrige después). El ✓ del orden afirmaba más que el registro: el paso 3 con «Steam no dice si está entero», «Lo copiaría…» y «Abriría la App» de `--comprobar`, y «Los 5 pasos están bien» con el paso 4 sin su `.sha256`. Va al registro como línea de anotación para no romper el contrato (todo lo que se ve sale del registro). |
 | Iconos nuevos: «no se sabe» = aro discontinuo y «?» en oro; «simulado» = aro y tres puntos en tenue | Con la paleta, el trazo y el tamaño (20 x 20) del lienzo. Distintos del aviso (aro entero y «!») y del hecho (✓) también por la FORMA, para que con Contraste alto (todo WindowText) se sigan distinguiendo. «Sin confirmar» (la App que tarda, sin resultado) usa el de «no se sabe». |
 | Logo: el `recursos\logo.ico` del .exe (marcos PNG de 256, 48, 32 y 16); para cada tamaño, el menor marco que llega, reducido con bicúbica | El mismo logo que el icono del .exe. A 16 y 32 px el .ico lleva la marca simplificada (`recursos\hacer-icono.ps1`): por eso la barra no es igual que el SVG del lienzo. |
@@ -157,34 +170,43 @@ alto, los colores son los del tema de Windows (Window, WindowText, Highlight, Hi
 1. Compilar — `powershell -NoProfile -ExecutionPolicy Bypass -File herramientas\lanzador\compilar-lanzador.ps1 -Destino <carpeta nueva>`
    → debe salir `RESULTADO: BIEN (0 avisos, 0 errores)`.
 2. Lógica y mutantes — `powershell -NoProfile -ExecutionPolicy Bypass -File herramientas\lanzador\probar-lanzador.ps1 -SoloLogica -Mutantes -Exe <lanzador.exe> -Zip <paquete.zip con su .sha256> -Laboratorio <Darkest Laboratorio>`
-   → `[1] pruebas de logica: 103 comprobaciones, 0 fallos` (82 hasta la ronda 3) y `14 de 14 muertos`.
+   → `[1] pruebas de logica: 124 comprobaciones, 0 fallos` (82 hasta la ronda 3; 103 tras ella) y `16 de 16 muertos` (14 hasta la
+   ronda 4: M15 y M16 son de `instalado.txt`).
 3. De extremo a extremo (sin juego; usa la raíz F del laboratorio, que no puede estar viva) — lo mismo sin `-SoloLogica -Mutantes`
-   → `[2] e2e: 345 comprobaciones, 0 fallos` (269 hasta el 28-nov; 290 tras la corrección; +55 de la ronda 3) y `RESULTADO: BIEN`.
+   → `[2] e2e: 456 comprobaciones, 0 fallos` (269 hasta el 28-nov; 290 tras la corrección; 345 tras la ronda 3; +111 de la ronda 4:
+   (d3), (n2), (d4), (d5), (d6) y lo que se ve en Listo) y `RESULTADO: BIEN`.
    Deja sus registros en `herramientas\lanzador\ejecuciones\<sello>\` y, en `capturas\`, `b-tras-la-X-lanzador.png` (la ventana de
    verdad tras la «✕»), `a2-lanzador.png` (`--comprobar`) y `f4-lanzador.png` (el paso 3 que «no se sabe»). **Los registros de esta
-   e2e son los que necesita el arnés** (las sesiones (d2), (f4) y (a2) con sus `# resultado`): con registros de antes de la ronda 3
-   la sección 8 lo dice y falla.
+   e2e son los que necesita el arnés** (las sesiones (d2), (f4) y (a2) con sus `# resultado` y, desde la ronda 4, (d3), el segundo
+   arranque): con registros de antes de la ronda 3 la sección 8 lo dice y falla; con los de la ronda 3, falla la comprobación que busca (d3).
 4. Capturas de la ventana con esos registros — `powershell -NoProfile -ExecutionPolicy Bypass -File herramientas\lanzador\Arnes\correr-arnes.ps1 -Log herramientas\lanzador\ejecuciones\<sello>\prueba_local_DDCoop_lanzador.log -LogRoto herramientas\lanzador\ejecuciones\<sello>\prueba_local-paquete-roto_DDCoop_lanzador.log -Salida <carpeta> [-Lienzo <carpeta>]`
-   → `RESULTADO: BIEN (456 comprobaciones, 0 fallos)` (128 hasta el 28-nov; 217 tras la corrección); un PNG por estado a
+   → `RESULTADO: BIEN (614 comprobaciones, 0 fallos)` (128 hasta el 28-nov; 217 tras la corrección; 456 tras la ronda 3); un PNG por estado a
    96/120/144/192 ppp, con letra grande (zoom 2,25, 3,375 y 4,5), Contraste alto, foco, detalles, sin animaciones, `restaurada-*.png`,
    `aviso-no-cerrar-*.png`, `detalles-y-*.png` y, desde la ronda 3, `restaurar-<caso>-zoom<z>.png` (sección 7),
-   `NoLoSe-trabajando|NoLoSe-listo|NoLoSe-comprobar|Comprobar-<ppp>.png` (sección 8) y `detalles-<Estado>-zoom<z>.png` (sección 9).
-   Con `-Lienzo`, además `par-<Estado>-<ppp>.png` (lienzo y ventana juntos).
+   `NoLoSe-trabajando|NoLoSe-listo|NoLoSe-comprobar|Comprobar-<ppp>.png` (sección 8) y `detalles-<Estado>-zoom<z>.png` (sección 9);
+   desde la ronda 4, `NoLoSe-segundo-trabajando|NoLoSe-segundo-listo-<ppp>.png` y `SinResultado-listo|SinResultado-informe-<ppp>.png`
+   (sección 8) y `volver-de-detalles[-al-terminar]-<Estado>-zoom<z>.png` (sección 10).
+   Con `-Lienzo`, además `par-<Estado>-<ppp>.png` (lienzo y ventana juntos). Para correr una sola sección, el `arnes.exe` que deja en
+   `Arnes\bin` admite un 5.º argumento: `solo-resultados` (sección 8) o `solo-volver` (sección 10).
 5. Pares con el lienzo — `python -I herramientas\lanzador\Arnes\lienzo_estatico.py <carpeta project del lienzo> <html> "<frase ✗ del instalador>" "<ruta del registro>"`
    y `powershell -NoProfile -ExecutionPolicy Bypass -File herramientas\lanzador\Arnes\lienzo-a-png.ps1 -Html <html> -Salida <carpeta lienzo>`
    (Edge sin ventana, perfil temporal propio). La carpeta del lienzo (exportada de /design) no está en el repo.
 6. Mutantes de `VistaDePasos.cs` y de la ventana — `powershell -NoProfile -ExecutionPolicy Bypass -File herramientas\lanzador\Arnes\mutantes-vista.ps1 -Repo . -Salida <carpeta nueva> -Log <…\prueba_local_DDCoop_lanzador.log> -LogRoto <…\prueba_local-paquete-roto_DDCoop_lanzador.log>`
-   → `mutantes de VistaDePasos: 21 de 21 muertos` (12 hasta la ronda 3) y `mutantes de la ventana: 9 de 9 muertos` (W1 a W9 sobre
-   `Ventana.cs`, `Controles.cs` y `Lienzo.cs`, que mata la sección 8 del arnés; sin `-Log`/`-LogRoto` no se corren y lo dice).
+   → `mutantes de VistaDePasos: 25 de 25 muertos` (12 hasta la ronda 3; 21 tras ella) y `mutantes de la ventana: 11 de 11 muertos`
+   (W1 a W11 sobre `Ventana.cs`, `Controles.cs`, `Lienzo.cs` y, W11, `VistaDePasos.cs`, que mata la sección 8 del arnés; sin
+   `-Log`/`-LogRoto` no se corren y lo dice). Los registros tienen que ser de una e2e de la ronda 4 (W11 usa la sesión (b)).
 
 ## Medido (28 y 29-nov-2026, en el PC del dueño: escala 150 %, texto 100 %)
 
-- MEDIDO: compilación con 0 avisos; `probar-lanzador.ps1` completo con el .exe final: lógica 82 / 0 fallos (antes 53), e2e 269 /
-  0 (antes 269), ningún proceso vivo, ningún puerto nuevo, el juego no se lanzó, huella real `e3886ab2…0b70` con 51 ficheros antes
-  y después. Mutantes: 14 de 14 (los de siempre) y 12 de 12 (los nuevos de `VistaDePasos.cs`).
-- MEDIDO: `dotnet test` de `DDCoop.App.Pruebas` filtrado a `LanzadorPruebas.cs`: 21 pasan, 0 fallan (no dependen de este cambio:
-  `DDCoop.Lanzador` no está en la solución).
-- MEDIDO (arnés, 128 / 0): en los seis estados a 96, 120, 144 y 192 ppp y con zoom 2,25 / 3,375 / 4,5, el contrato con
+- MEDIDO (29-nov-2026, ronda 4, con el .exe compilado del código de `61d08f0`, que es el de este documento): compilación con 0
+  avisos y 0 errores; `probar-lanzador.ps1 -SoloLogica -Mutantes`: lógica 124 / 0 y 16 de 16 mutantes de `Logica.cs` muertos;
+  `probar-lanzador.ps1` completo: lógica 124 / 0, e2e 456 / 0, ningún proceso vivo, ningún puerto nuevo, F sin vivir, el juego no se
+  lanzó, huella real `e3886ab2…0b70` con 51 ficheros antes y después; arnés con esos registros y el lienzo: 614 / 0; mutantes de la
+  vista 25 de 25 y de la ventana 11 de 11; `dotnet build src\DDCoop.sln`: 0 avisos y 0 errores. (Las cifras de antes: el 28-nov,
+  lógica 82, e2e 269 y arnés 128; tras la ronda 3, 103 / 345 / 456.)
+- MEDIDO: `dotnet test` de `DDCoop.App.Pruebas` filtrado a `InstanciaUnicaPruebas` e `InstalacionDesdeElLanzadorPruebas`: 21 pasan,
+  0 fallan (no dependen de este cambio: `DDCoop.Lanzador` no está en la solución).
+- MEDIDO (arnés del 28-nov, 128 / 0; hoy lo repiten sus secciones 1 a 5): en los seis estados a 96, 120, 144 y 192 ppp y con zoom 2,25 / 3,375 / 4,5, el contrato con
   `probar-lanzador` y que nada se corta; Tab = Ver detalles → Cerrar → la acción → «✕»; la «✕» sin texto, nombre accesible
   «Cerrar», papel PushButton; WM_NCHITTEST: la barra HTTRANSPARENT y la ventana HTCAPTION (cuerpo HTCLIENT); estilo con menú de la
   ventana y minimizar; barra de tareas (sin dueño, sin WS_EX_TOOLWINDOW, icono del logo); SC_CLOSE y la «✕» mientras instala no
@@ -238,6 +260,45 @@ arreglar y FALLÓ (MEDIDO):
 | «Ver detalles» con dos desplazamientos anidados a zoom 4,5 (leve 3) | El marco nunca se sale de lo que se ve del cuerpo | Arnés, sección 9 (zoom 1 a 4,5, Main y Fallo) |
 | Lo que afirmaba este documento y no se cumplía (leve 4): «Al restaurar, `OnResize` maqueta con el tamaño de verdad», «Nada se corta nunca» y «la primera vez cabe … sin crecer» | Corregidas las tres (decisiones y «Medido») | — |
 
+## Ronda 4 del 29-nov-2026 (lo que encontró el revisor en su ronda 3)
+
+El revisor dio BIEN (sin graves ni medios) con siete leves. Se arreglaron cinco en el código (uno por commit), éste es el sexto
+(el documento) y el quinto (`/design`) es del dueño (abajo). Antes de cada arreglo, la comprobación nueva se corrió contra el código
+sin arreglar y FALLÓ (MEDIDO):
+
+- **Cerrar «Ver detalles» (leve 1), `8f29d0b`:** arnés, sección 10, con la ventana de `d38d8e3`: 4 fallos, p. ej. `OneDrive a zoom 4.5:
+  … desplazado 0 -> abierto 461 -> cerrado 461; titular a la vista antes=True, despues=False` y `FaltaJuego a zoom 4.5: … cerrado 58`.
+  Con el arreglo, 42 / 0.
+- **Cuál no se pudo comprobar (leve 2), `06a6142`:** arnés, sección 8, con la ventana de `d38d8e3`: 8 fallos (`NoLoSe-listo` a 96, 144,
+  192 ppp y zoom 4,5: «en Listo no se ve, entero, lo que no se pudo comprobar: «Lo que no he podido comprobar: …»»). Con el arreglo,
+  130 / 0; la línea, entera en 3 líneas de 440 px a 96 ppp y en 2 de 880 px a 192 ppp.
+- **Lo que no se sabe, entre arranques (leve 3), `cdf2cb6`:** e2e con el .exe de `d38d8e3`: 17 fallos, p. ej. `(d3) lo que dice el trabajo
+  de cada paso en su registro: … 4=comprobado … (se esperaba … 4=no-se-sabe …)` y `(d3) el Listo tiene que decir «4 de 5 pasos
+  comprobados; 1 sin poder comprobarlo» (segun su registro: «Los 5 pasos están bien»)`; lo mismo en (n2) y (d6). Con el arreglo, e2e 456 / 0.
+- **Ningún ✓ sin su «comprobado» (leve 4), `dc372b2`:** lógica, 4 fallos (`… 1:Hecho,2:Hecho,3:Hecho,4:Hecho,5:Hecho; «Los 5 pasos
+  están bien»` y las dos de `LoQueSeVe`); arnés, sección 8, 4 fallos (`SinResultado-informe … «Hecho,Hecho,Hecho,Simulado,Hecho»`,
+  `SinResultado-listo … «Los 5 pasos están bien»`), que las comprobaciones de antes dejaban pasar. Con el arreglo, 0 fallos.
+- **Al crecer, entera en el área de trabajo (leve 7), `61d08f0`:** el cálculo de antes, sacado tal cual a `Colocacion.AlCambiarDeAlto`,
+  da 5 fallos en la lógica (p. ej. `arrastrada abajo (hasta 1000 de 1040), crece 200: … {100,600 640x500 hasta 1100}`). Con el
+  arreglo, 0.
+
+| Defecto (gravedad) | Arreglo | Prueba que lo mata |
+|---|---|---|
+| Cerrar «Ver detalles» con letra enorme dejaba el cuerpo desplazado (leve 1) | `Ventana.CambiarVista` guarda el desplazamiento al abrirlos; `Actualizar` lo devuelve al cerrarlos (enlace, indicación o final) | Arnés, sección 10: OneDrive, FaltaJuego y juego-a-medias a zoom 1, 2,25, 3,375 y 4,5 (antes / abierto / cerrado, titular a la vista; bajado del todo; abiertos mientras trabaja) |
+| El Listo no decía cuál ni por qué (leve 2) | Debajo del resumen, la última línea (del registro) de cada paso que no se pudo comprobar (`VistaDePasos.PorQueDelListo`) | Lógica; `LoQueSeVe.PorQueEsperado`/`ProblemaDelPorQue` en la e2e (ventana leída antes de cerrarse sola) y en el arnés (sección 8, entera y sin «…», 96/144/192 ppp y zoom 4,5); V22, W10 |
+| El segundo arranque daba por comprobado un paquete sin `.sha256` (leve 3) | Constancia en `instalado.txt`; `Trabajo.HuellaDeLoPreparado` en «Ya está preparado» y «uso ese» | Lógica (`HuellaInstalada`, M15, M16); e2e (b) constancia, (c) feliz, (d3), (n2), (d4), (d5), (d6); arnés (el segundo arranque trabajando y en Listo) |
+| El último paso sin resultado tomaba el ✓ del titular, y las comprobaciones lo aceptaban (leve 4, latente) | `VistaDePasos.Filas`: ✓ solo con `comprobado`; `LoQueSeVe` más estricta (abajo) | Lógica; arnés, sección 8 (`SinResultadoDelUltimo`); V23 (lógica) y W11 (arnés) |
+| Crecer sacaba el pie del área de trabajo (leve 7) | `Colocacion.AlCambiarDeAlto` al crecer y al encoger | Lógica: seis casos y propiedades en 912; V24 y V25 |
+| Cifras de «Medido» viejas y la rama «todo el alto» dada por SUPUESTA (leve 6) | Este documento | — |
+| `/design` no pasado (leve 5, proceso) | Decisión del dueño: lo lleva el orquestador | — |
+
+**Comprobaciones existentes tocadas (todas MÁS estrictas; ninguna borrada ni aflojada):** `LoQueSeVe.ProblemaDeLosPasos` — donde
+valía «cualquiera» (el último paso, terminado y sin resultado) ya no vale «hecho y comprobado», y «Los N pasos están bien» se rechaza
+si el registro no tiene los N `comprobado`; `LoQueSeVe.Esperado` (que usa `ResumenEsperado`) — en Listo, ese último sin resultado
+cuenta como «sin poder comprobarlo» (antes daba null y valía cualquier frase). Las frases que ya se exigían tal cual («4 de 5 pasos
+comprobados; 1 sin poder comprobarlo» en `Probador.cs` (d2) y en la sección 8 del arnés) no se han cambiado: por eso la frase del
+resumen sigue igual y lo nuevo va debajo. Lo demás son comprobaciones nuevas.
+
 ## Lo que falta o no se comprobó
 
 - SUPUESTO: Contraste alto de verdad (el arnés fuerza los colores del sistema sin cambiar el ajuste de Windows: se vieron en claro).
@@ -259,10 +320,22 @@ arreglar y FALLÓ (MEDIDO):
   escritas otra vez a propósito, en `LoQueSeVe.cs` (`Palabras`, `ResumenEsperado`). Se hicieron sin `/design` (la herramienta lo
   rechaza para el modelo); se respetaron la paleta, el trazo y el tamaño del lienzo.
 - SUPUESTO (ronda 3): el Narrador de verdad leyendo el nombre accesible de la tarjeta (se leyó por MSAA desde otro proceso, que es lo
-  que usa el Narrador, pero no se escuchó); la rama de «Ver detalles» que ocupa todo el alto que se ve (menos de tres líneas bajo la
-  cabecera: ningún caso medido la recorre); restaurar con el botón real de la barra de tareas, Win+D o Win+M (medido con SC_MINIMIZE /
-  SC_RESTORE fuera de la pantalla, el mismo WM_SIZE).
-- PENDIENTE: una revisión en contexto limpio de la ronda 3.
+  que usa el Narrador, pero no se escuchó); restaurar con el botón real de la barra de tareas, Win+D o Win+M (medido con SC_MINIMIZE /
+  SC_RESTORE fuera de la pantalla, el mismo WM_SIZE). La rama de «Ver detalles» que ocupa todo el alto que se ve ya no es supuesta: la
+  midió el revisor de la ronda 3 (OneDrive, FaltaJuego y juego-a-medias a zoom 4,5) y la recorre la sección 10 del arnés.
+- HECHO: la revisión en contexto limpio de la ronda 3 (BIEN, siete leves: sección «Ronda 4»). PENDIENTE: la de la ronda 4.
+- PENDIENTE (decisión del dueño, ronda 4): pasar los iconos nuevos y el Listo por `/design` (leve 5 del revisor; la herramienta lo
+  rechaza para el modelo y lo lleva el orquestador). El plazo de 1,5 s con el que el Listo se cierra solo es decisión del dueño: no se
+  ha tocado (con un paso sin comprobar, la persona tiene 1,5 s para leer la línea de debajo del resumen; queda en «Ver detalles» si
+  abre otra vez el lanzador, y en el registro).
+- SUPUESTO (ronda 4): la llamada de la ventana a `Colocacion.AlCambiarDeAlto` con la ventana EN la pantalla (todas las pruebas van con
+  `--fuera-de-pantalla`, que no la llama; la función se prueba sola en la lógica). Solo se mueve en vertical: si la persona la sacó de
+  lado, crecer no la mete.
+- PENDIENTE (ronda 4): en Listo, si el paso que «no se sabe» es el 3 (Steam no dice si el juego está entero), debajo del resumen sale su
+  última línea («Bien: instalado en «…» (Steam no dice si está entero: lo comprueba el instalador).»), que lo dice pero empieza por
+  «Bien:»; el trabajo no escribe para él una línea «Lo que no he podido comprobar: …» (solo el paso 4). Si el que no se sabe es el 5
+  (la App que tarda), su línea ya es la del Listo («Sigue abriéndose…»). Cambiar o añadir esas líneas en `Trabajo.cs` es decisión del
+  dueño.
 
 ## Si algo falla
 
@@ -283,6 +356,12 @@ arreglar y FALLÓ (MEDIDO):
 | `(x) lo que dice el trabajo de cada paso en su registro: … (se esperaba …)` | `Trabajo.cs` no llamó a `Acabar(paso, …)` en esa salida, o con otro resultado. | Cada salida de cada paso llama a `Acabar` antes del titular final. |
 | `[FALLO] el registro trae las sesiones (d2) … (f4) … (a2) … con sus «# resultado»` (arnés) | El arnés se corrió con registros de una e2e de antes de la ronda 3. | Correr antes `probar-lanzador.ps1` completo y pasarle sus registros. |
 | `[FALLO] … «Ver detalles» a zoom …: el marco (…) cabe entero en lo que se ve del cuerpo` | El marco de detalles es más alto que lo que queda bajo la cabecera. | `Ventana.MaquetarCuerpo` (rama `_detalle.Visible`) y `CambiarVista`. |
+| `[FALLO] <Estado> a zoom …: abrir y cerrar «Ver detalles» …: desplazado A -> abierto B -> cerrado C` (C distinto de A) o `… bajado del todo (…), … lo deja ahi (…)` | Al cerrar los detalles el cuerpo no vuelve a donde estaba. | `Ventana.CambiarVista` guarda `_desplazadoAntesDeLosDetalles`; `Actualizar` lo devuelve cuando `_detallesPuestos` pasa a false (después de `Maquetar`). |
+| `… en Listo no se ve, entero, lo que no se pudo comprobar: «…»` | El Listo no enseña la última línea de un paso que no se pudo comprobar. | `Ventana.Actualizar` (`_porQueListo` con `VistaDePasos.PorQueDelListo(filas)`) y `MaquetarCuerpo` (rama Listo). |
+| `(d3) lo que dice el trabajo de cada paso … 4=comprobado (se esperaba … 4=no-se-sabe …)` (o (n2), (d6)) | «Ya está preparado» / «uso ese» dan el paso 4 por comprobado sin constancia. | `Trabajo.HuellaDeLoPreparado`; `Instalar` escribe `huella de referencia=` en `instalado.txt`. |
+| `(d4) lo comprueba ahora: «Huella del paquete comprobada: …»` (o (d5)) | Con el `.sha256` puesto después no se compara con lo instalado. | `Trabajo.HuellaDeLoPreparado` (rama del `.sha256` junto al lanzador) y `Logica.HuellaInstalada`. |
+| `… ensena «Los 5 pasos están bien» y su registro no tiene los 5 «comprobado»` o `… (cualquiera menos «hecho y comprobado»)` | Un paso sale con ✓ sin su `# resultado … comprobado` (p. ej. el último, por el tono del titular). | `VistaDePasos.Filas` con resultados (el bucle final: ✓ solo con `comprobado`). |
+| `[FALLO] arrastrada abajo …` / `propiedades de la colocacion …` | `Colocacion.AlCambiarDeAlto` deja la ventana fuera del área de trabajo. | Ver la función; la ventana la llama al crecer y al encoger (no con `--fuera-de-pantalla`). |
 
 ## Qué NO se toca y por qué
 
