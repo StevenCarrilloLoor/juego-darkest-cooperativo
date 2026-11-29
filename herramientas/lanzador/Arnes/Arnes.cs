@@ -7,6 +7,8 @@
 // [29-nov-2026] Y lo que encontro el revisor en contexto limpio: lo que se VE sin abrir «Ver detalles» sale del registro
 // (Probador\LoQueSeVe.cs, el mismo que usa probar-lanzador), minimizar y restaurar, el aviso de «no la cierres» y «Ver detalles»
 // abierto cuando acaba en fallo o aviso (seccion 6), y la barra de avance con Contraste alto (seccion 4).
+// [29-nov-2026, ronda 2 del revisor] Restaurar cuando, minimizada, cambio lo que necesita de alto (seccion 7), y «nada cortado» mira
+// tambien donde esta DE VERDAD cada hija (GetWindowRect frente a Bounds: FueraDeSuSitio).
 // Uso: arnes.exe <registro.log> <registro-paquete-roto.log> <carpeta lienzo png> <salida>
 using System;
 using System.Collections.Generic;
@@ -171,6 +173,11 @@ namespace DDCoop.Lanzador.Arnes
             Decir("");
             Decir("--- lo que encontro el revisor: minimizar, el aviso de no cerrar, detalles y fallo ---");
             DelRevisor(estados, salida);
+
+            // 7. [29-nov-2026] Lo que encontro el revisor en su ronda 2: restaurar cuando, minimizada, cambio lo que necesita de alto.
+            Decir("");
+            Decir("--- restaurar con otro alto: cada hija donde de verdad esta (Win32) = donde dice WinForms (ronda 2 del revisor) ---");
+            RestaurarConOtroAlto(estados, salida);
 
             Decir("");
             Decir("RESULTADO: " + (_fallos == 0 ? "BIEN" : "MAL") + " (" + _oks + " comprobaciones, " + _fallos + " fallos)");
@@ -546,11 +553,181 @@ namespace DDCoop.Lanzador.Arnes
             }
         }
 
+        /// <summary>[29-nov-2026] Lo que se cambia mientras la ventana esta minimizada (en el hilo de la ventana, como el trabajo).</summary>
+        private sealed class CasoDeRestaurar
+        {
+            public string Nombre, Corto;
+            public bool AvisoAntes, Minimizar, Testigo;
+            public Action<Ventana> Mientras;
+        }
+
+        /// <summary>[29-nov-2026] Defecto medio de la ronda 2 del revisor (Diag3.cs): si mientras la ventana esta minimizada cambia el alto
+        /// que necesita (un intento de cerrarla, que pone el aviso; las lineas del paso 5 a 150 %; un fallo con una explicacion larga; un
+        /// fallo despues de que creciera por el aviso, que la encoge), al restaurarla WinForms guardaba la maquetacion nueva en Bounds y las
+        /// ventanas hijas de verdad (Win32) se quedaban donde estaban: se cortaba la tarjeta o la explicacion, o los botones quedaban fuera.
+        /// Se mira donde esta DE VERDAD cada hija (GetWindowRect) frente a su Bounds, con testigos (sin minimizar; minimizada sin cambiar de
+        /// alto; minimizar y restaurar sin nada), a zoom 1 y 1,5. Tambien que no se arregla sola despues (la linea siguiente y acabar).</summary>
+        private static void RestaurarConOtroAlto(List<Estado> estados, string salida)
+        {
+            var main = estados.First(e => e.Nombre == "Main");
+            var listo = estados.First(e => e.Nombre == "Listo");
+            var fallo = estados.First(e => e.Nombre == "Fallo");
+            // Lo que sigue a «Main» en la sesion real de la primera instalacion, hasta «titular: Abriendo la App…» incluido.
+            var resto = listo.Lineas.Skip(main.Lineas.Count).ToList();
+            int abriendo = resto.FindIndex(l => l.StartsWith("titular: Abriendo", StringComparison.Ordinal));
+            var hastaPaso5 = resto.Take(abriendo + 1).ToList();
+            // El fallo real del paquete roto (titular, explicacion, boton) y uno con la explicacion larga: siete «✗» como los del
+            // instalador, con una ruta larga y con tildes (inventada).
+            string titFallo = Ultimo(fallo.Lineas, "titular: ");
+            string indFallo = Bloque(fallo.Lineas, "indicación: ");
+            string boton = fallo.Lineas.First(l => l.StartsWith("botón: «", StringComparison.Ordinal));
+            int fb = boton.IndexOf("» (abre ", StringComparison.Ordinal);
+            string textoBoton = boton.Substring(8, fb - 8), destinoBoton = boton.Substring(fb + 8, boton.Length - (fb + 8) - " si se pulsa)".Length);
+            var larga = new StringBuilder("Lo que falla, según el instalador:");
+            for (int k = 1; k <= 7; k++)
+                larga.Append("\r\n" + Logica.Aspa + " A la carpeta «app» del paquete («C:\\Users\\José María Núñez-Íñiguez de la Peña\\AppData\\Local\\DDCoop\\DDCoop-para-amigos-20261128b\\app») le falta el fichero DDCoop.Pieza" + k + ".dll.");
+            larga.Append("\r\n\r\n" + VistaDePasos.Parrafos(indFallo).Last());
+            Action<Ventana, string> fallar = delegate(Ventana v, string ind)
+            {
+                v.Titular(titFallo, Tono.Mal);
+                v.Indicar(ind);
+                v.Boton(textoBoton, destinoBoton);
+                v.Terminar(1, Motivo(fallo.Lineas), false);
+                v.Ocupado(false);
+            };
+            Decir("    paso 5 de la sesion real: " + hastaPaso5.Count + " lineas tras «Main»; fallo real: «" + titFallo + "» (" + indFallo.Length + " letras); largo: " + larga.Length + " letras");
+
+            var casos = new[]
+            {
+                new CasoDeRestaurar { Nombre = "(a) intento de cerrarla estando minimizada, mientras instala (pone el aviso: crece)", Corto = "a-cierre-minimizada", Minimizar = true,
+                                      Mientras = delegate(Ventana v) { PostMessageW(v.Handle, WM_SYSCOMMAND, new IntPtr(SC_CLOSE), IntPtr.Zero); } },
+                new CasoDeRestaurar { Nombre = "(b) la sesion real hasta «5. Abriendo la App…» estando minimizada", Corto = "b-real-hasta-paso5", Minimizar = true,
+                                      Mientras = delegate(Ventana v) { DictarLineas(v, hastaPaso5); } },
+                new CasoDeRestaurar { Nombre = "(c) un fallo con la explicacion larga (siete «✗») estando minimizada", Corto = "c-fallo-largo", Minimizar = true,
+                                      Mientras = delegate(Ventana v) { fallar(v, larga.ToString()); } },
+                new CasoDeRestaurar { Nombre = "(d) el aviso (crece), minimizarla, falla (cabe: encoge) y restaurar", Corto = "d-aviso-minimiza-falla", AvisoAntes = true, Minimizar = true,
+                                      Mientras = delegate(Ventana v) { fallar(v, indFallo); } },
+                new CasoDeRestaurar { Nombre = "testigo: el aviso y el fallo SIN minimizar", Corto = "t-sin-minimizar", AvisoAntes = true, Testigo = true,
+                                      Mientras = delegate(Ventana v) { fallar(v, indFallo); } },
+                new CasoDeRestaurar { Nombre = "testigo: falla estando minimizada sin cambiar de alto", Corto = "t-fallo-minimizada", Minimizar = true, Testigo = true,
+                                      Mientras = delegate(Ventana v) { fallar(v, indFallo); } },
+                new CasoDeRestaurar { Nombre = "testigo: minimizar y restaurar sin que cambie nada", Corto = "t-nada", Minimizar = true, Testigo = true,
+                                      Mientras = delegate(Ventana v) { } },
+            };
+
+            foreach (var z in new[] { 1f, 1.5f })
+            {
+                string zz = z.ToString("0.##", CultureInfo.InvariantCulture);
+                foreach (var caso in casos)
+                {
+                    using (var v = Reproducir(main, z, salida))
+                    {
+                        v.Ocupado(true);   // instalando, como cuando llega «Copiando el paquete…»
+                        Bombear();
+                        var antes = v.ClientSize;
+                        if (caso.AvisoAntes)
+                        {
+                            PostMessageW(v.Handle, WM_SYSCOMMAND, new IntPtr(SC_CLOSE), IntPtr.Zero);
+                            Bombear();
+                        }
+
+                        var conAviso = v.ClientSize;
+                        if (caso.Minimizar)
+                        {
+                            PostMessageW(v.Handle, WM_SYSCOMMAND, new IntPtr(SC_MINIMIZE), IntPtr.Zero);
+                            Bombear();
+                        }
+
+                        bool minimizada = v.WindowState == FormWindowState.Minimized;
+                        caso.Mientras(v);
+                        Bombear();
+                        if (caso.Minimizar)
+                        {
+                            PostMessageW(v.Handle, WM_SYSCOMMAND, new IntPtr(SC_RESTORE), IntPtr.Zero);
+                            Bombear();
+                        }
+
+                        var despues = v.ClientSize;
+                        var mal = FueraDeSuSitio(v);
+                        Comprobar((minimizada == caso.Minimizar) && v.WindowState == FormWindowState.Normal && mal.Count == 0,
+                            "restaurar con otro alto, " + caso.Nombre + " (zoom " + zz + "): " + antes.Width + "x" + antes.Height + (caso.AvisoAntes ? " -> aviso " + conAviso.Width + "x" + conAviso.Height : "") +
+                            (caso.Minimizar ? " -> minimizada=" + minimizada : "") + " -> " + v.WindowState + " " + despues.Width + "x" + despues.Height +
+                            "; cada hija donde dice WinForms" + (mal.Count == 0 ? "" : ": NO, " + mal.Count + " fuera de su sitio: " + string.Join("; ", mal.Take(4).ToArray())));
+                        NadaCortado(v, "tras restaurar, " + caso.Corto + " (zoom " + zz + ")");
+                        Capturar(v, Path.Combine(salida, "restaurar-" + caso.Corto + "-zoom" + zz + ".png"));
+
+                        // No se queda mal ni se arregla «por suerte» con lo siguiente: una linea mas y acabar de instalar.
+                        if (!v.IsDisposed && v.Visible && !caso.Testigo)
+                        {
+                            if (Todos(v).OfType<Indicacion>().First().Text.Length == 0) v.Decir("   Instalado. La próxima vez, «Cooperativo Darkest Dungeon» del escritorio va directo a la App.");
+                            v.Ocupado(false);
+                            Bombear();
+                            mal = FueraDeSuSitio(v);
+                            Comprobar(mal.Count == 0, "  y despues (una linea mas y ocupado=no), " + caso.Corto + " (zoom " + zz + "): " + v.ClientSize.Width + "x" + v.ClientSize.Height + "; cada hija donde dice WinForms" +
+                                                      (mal.Count == 0 ? "" : ": NO, " + string.Join("; ", mal.Take(4).ToArray())));
+                        }
+
+                        v.Ocupado(false);
+                    }
+                }
+            }
+        }
+
+        /// <summary>Le dicta a la ventana lineas de una sesion real (paso, titular, # ocupado y, desde el 29-nov-2026, # resultado), con
+        /// el tono Normal en los titulares (las de antes del ultimo).</summary>
+        private static void DictarLineas(Ventana v, List<string> lineas)
+        {
+            foreach (var l in lineas)
+            {
+                if (l.StartsWith("titular: ", StringComparison.Ordinal)) v.Titular(l.Substring(9), Tono.Normal);
+                else if (l.StartsWith("paso: ", StringComparison.Ordinal) && l != "paso: " + LoQueSeVe.AvisoDeNoCerrar) v.Decir(l.Substring(6));
+                else if (l == "# ocupado=si") v.Ocupado(true);
+                else if (l == "# ocupado=no") v.Ocupado(false);
+            }
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct RECT
+        {
+            public int L, T, R, B;
+        }
+
+        [DllImport("user32.dll")]
+        private static extern bool GetWindowRect(IntPtr h, out RECT r);
+
+        [DllImport("user32.dll")]
+        private static extern bool GetClientRect(IntPtr h, out RECT r);
+
+        /// <summary>[29-nov-2026] Donde esta DE VERDAD cada hija visible (GetWindowRect pasado al cliente de su padre) frente a su Bounds de
+        /// WinForms, y el cliente de la ventana (GetClientRect) frente a su ClientSize. Vacia = todo donde WinForms dice (leve 5 de la ronda 2
+        /// del revisor: «nada cortado» solo leia Bounds, y daba bien con las hijas fuera de su sitio).</summary>
+        private static List<string> FueraDeSuSitio(Ventana v)
+        {
+            var r = new List<string>();
+            RECT cr;
+            GetClientRect(v.Handle, out cr);
+            if (cr.R - cr.L != v.ClientSize.Width || cr.B - cr.T != v.ClientSize.Height)
+                r.Add("la ventana: cliente Win32 " + (cr.R - cr.L) + "x" + (cr.B - cr.T) + " y ClientSize " + v.ClientSize.Width + "x" + v.ClientSize.Height);
+            foreach (var c in Todos(v))
+            {
+                if (!c.Visible || !c.IsHandleCreated || c.Parent == null || !IsWindowVisible(c.Handle)) continue;
+                RECT w;
+                GetWindowRect(c.Handle, out w);
+                var a = c.Parent.PointToClient(new Point(w.L, w.T));
+                var real = new Rectangle(a.X, a.Y, w.R - w.L, w.B - w.T);
+                if (real != c.Bounds) r.Add(Nombre(c) + " Win32 " + real + " y WinForms " + c.Bounds);
+            }
+
+            return r;
+        }
+
         /// <summary>Nada se sale de su contenedor (salvo dentro del cuerpo desplazable, que entonces desplaza) y cada texto cabe en
-        /// su control (el alto que mide = el que tiene).</summary>
+        /// su control (el alto que mide = el que tiene). [29-nov-2026] Y cada hija esta DE VERDAD donde dice WinForms (FueraDeSuSitio): asi
+        /// lo de arriba, que mira Bounds, vale tambien para lo que se ve.</summary>
         private static void NadaCortado(Ventana v, string et)
         {
             var problemas = new List<string>();
+            problemas.AddRange(FueraDeSuSitio(v));
             Recorrer(v, problemas);
             var cuerpo = v.Controls.OfType<Panel>().First();
             int contenido = cuerpo.Controls.Cast<Control>().Where(c => c.Visible).Select(c => c.Bottom - cuerpo.AutoScrollPosition.Y).DefaultIfEmpty(0).Max();

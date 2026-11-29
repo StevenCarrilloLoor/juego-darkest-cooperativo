@@ -420,9 +420,40 @@ namespace DDCoop.Lanzador
             hilo.Start();
         }
 
+        /// <summary>[29-nov-2026] Defecto medio de la ronda 2 del revisor: si mientras estaba minimizada cambio lo que necesita de alto (el
+        /// aviso de «no la cierres», las lineas del paso 5, un fallo largo, o un fallo que la encoge), maquetar DENTRO de la restauracion
+        /// (el WM_SIZE de SC_RESTORE) cambiaba ahi el tamano de la ventana y las ventanas hijas de verdad (Win32) se quedaban donde estaban
+        /// aunque WinForms guardara los Bounds nuevos: se cortaba la tarjeta o la explicacion, o los botones quedaban fuera, y no se arreglaba
+        /// solo (MEDIDO con GetWindowRect en el arnes, seccion 7). Ahora la restauracion no maqueta: lo hace un mensaje aparte en cuanto
+        /// acaba, como cualquier otro cambio.</summary>
+        private bool _minimizada, _maquetarAlVolver;
+
         protected override void OnResize(EventArgs e)
         {
             base.OnResize(e);
+            if (WindowState == FormWindowState.Minimized || (IsHandleCreated && (ClientSize.Width <= 0 || ClientSize.Height <= 0)))
+            {
+                _minimizada = true;
+                return;
+            }
+
+            if (_minimizada)
+            {
+                _minimizada = false;
+                if (!_maquetarAlVolver && IsHandleCreated)
+                {
+                    _maquetarAlVolver = true;
+                    BeginInvoke((MethodInvoker)delegate
+                    {
+                        _maquetarAlVolver = false;
+                        if (!IsDisposed) Maquetar();
+                    });
+                }
+
+                return;
+            }
+
+            if (_maquetarAlVolver) return;   // aun dentro de la restauracion: lo hace el mensaje aplazado
             Maquetar();
         }
 
@@ -519,7 +550,8 @@ namespace DDCoop.Lanzador
             if (_letras == null || _maquetando || _barra == null) return;
             // [29-nov-2026] Minimizada, WinForms da 0 de ancho: maquetar con eso «crecia» la ventana a 0 x algo y Windows lo guardaba
             // como su tamano al restaurarla (volvia de 2 px de ancho: defecto grave del revisor). Minimizada no se maqueta; al volver,
-            // OnResize lo hace con el tamano de verdad (tambien lo que llego mientras estaba minimizada).
+            // OnResize lo aplaza a un mensaje propio, DESPUES de la restauracion (ronda 2 del revisor: dentro de ella, cambiar el alto
+            // dejaba las hijas Win32 donde estaban), con el tamano de verdad y lo que llego mientras estaba minimizada.
             if (WindowState == FormWindowState.Minimized || ClientSize.Width <= 0 || ClientSize.Height <= 0) return;
             _maquetando = true;
             try
