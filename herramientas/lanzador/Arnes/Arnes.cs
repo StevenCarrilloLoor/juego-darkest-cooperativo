@@ -8,7 +8,9 @@
 // (Probador\LoQueSeVe.cs, el mismo que usa probar-lanzador), minimizar y restaurar, el aviso de «no la cierres» y «Ver detalles»
 // abierto cuando acaba en fallo o aviso (seccion 6), y la barra de avance con Contraste alto (seccion 4).
 // [29-nov-2026, ronda 2 del revisor] Restaurar cuando, minimizada, cambio lo que necesita de alto (seccion 7), y «nada cortado» mira
-// tambien donde esta DE VERDAD cada hija (GetWindowRect frente a Bounds: FueraDeSuSitio).
+// tambien donde esta DE VERDAD cada hija (GetWindowRect frente a Bounds: FueraDeSuSitio). Seccion 8: el estado de cada paso sale de
+// lo que dijo el trabajo («# resultado»), iconos pixel a pixel, la linea de «no se sabe» entera, el resumen del Listo y el contraste
+// (necesita los registros de una e2e de la ronda 3). Seccion 9: «Ver detalles» con letra grande sin dos desplazamientos anidados.
 // Uso: arnes.exe <registro.log> <registro-paquete-roto.log> <carpeta lienzo png> <salida>
 using System;
 using System.Collections.Generic;
@@ -192,6 +194,11 @@ namespace DDCoop.Lanzador.Arnes
             Decir("");
             Decir("--- lo que no se sabe y lo simulado: el icono de cada paso sale de su «# resultado» del registro ---");
             LoQueNoSeSabe(sesiones, salida);
+
+            // 9. [29-nov-2026] Leve 3 de la ronda 2 del revisor: «Ver detalles» con la letra enorme dejaba dos desplazamientos anidados.
+            Decir("");
+            Decir("--- «Ver detalles» con letra grande: se lee sin desplazar dos cosas a la vez (ronda 2 del revisor) ---");
+            DetallesConLetraGrande(estados, salida);
 
             Decir("");
             Decir("RESULTADO: " + (_fallos == 0 ? "BIEN" : "MAL") + " (" + _oks + " comprobaciones, " + _fallos + " fallos)");
@@ -808,6 +815,41 @@ namespace DDCoop.Lanzador.Arnes
             {
                 double c = Contraste(par.Item2, par.Item3);
                 Comprobar(c >= par.Item4, "contraste: " + par.Item1 + " #" + Hex(par.Item2) + " / #" + Hex(par.Item3) + " = " + c.ToString("0.00", CultureInfo.InvariantCulture) + ":1 (minimo " + par.Item4.ToString("0.0", CultureInfo.InvariantCulture) + ":1)");
+            }
+        }
+
+        /// <summary>[29-nov-2026] Seccion 9. Leve 3 de la ronda 2 del revisor: a zoom 4,5 el marco de «Ver detalles» media mas que lo que se
+        /// ve del cuerpo (minimo 120 px x zoom), asi que su parte de abajo y la mitad de su barra solo aparecian desplazando tambien el cuerpo.
+        /// Al abrir los detalles, el marco tiene que caber en lo que se ve del cuerpo y estar entero a la vista (donde de verdad esta, Win32):
+        /// asi solo se desplaza la lista. A zoom 1, 2,25, 3,375 y 4,5, en Main y en Fallo (con las lineas de la sesion real).</summary>
+        private static void DetallesConLetraGrande(List<Estado> estados, string salida)
+        {
+            foreach (var z in new[] { 1f, 2.25f, 3.375f, 4.5f })
+            {
+                string zz = z.ToString("0.###", CultureInfo.InvariantCulture);
+                foreach (var e in estados.Where(x => x.Nombre == "Main" || x.Nombre == "Fallo"))
+                {
+                    using (var v = Reproducir(e, z, salida))
+                    {
+                        var enlace = Todos(v).OfType<BotonLienzo>().First(b => b.Clase == ClaseDeBoton.Enlace);
+                        var marco = Todos(v).OfType<MarcoDelDetalle>().First();
+                        var cuerpo = Todos(v).OfType<CuerpoDesplazable>().First();
+                        enlace.PerformClick();
+                        Bombear();
+                        int visible = cuerpo.ClientSize.Height;
+                        var mal = FueraDeSuSitio(v);
+                        bool cabe = marco.Visible && marco.Height <= visible && marco.Top >= 0 && marco.Bottom <= visible;
+                        var lista = marco.Lista;
+                        bool listaEntera = lista.Top >= 0 && lista.Bottom <= marco.ClientSize.Height;
+                        Comprobar(cabe && listaEntera && mal.Count == 0,
+                            e.Nombre + " con «Ver detalles» a zoom " + zz + ": el marco (" + marco.Height + " px, de " + marco.Top + " a " + marco.Bottom + ") cabe entero en lo que se ve del cuerpo (" + visible +
+                            " px; desplazado " + (-cuerpo.AutoScrollPosition.Y) + "), con la lista y su barra dentro: solo se desplaza la lista" + (mal.Count == 0 ? "" : "; hijas fuera de su sitio: " + string.Join("; ", mal.Take(3).ToArray())));
+                        Capturar(v, Path.Combine(salida, "detalles-" + e.Nombre + "-zoom" + zz + ".png"));
+                        enlace.PerformClick();
+                        Bombear();
+                        NadaCortado(v, e.Nombre + " tras cerrar «Ver detalles» a zoom " + zz);
+                    }
+                }
             }
         }
 

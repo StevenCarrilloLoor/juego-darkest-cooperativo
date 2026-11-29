@@ -502,6 +502,7 @@ namespace DDCoop.Lanzador
             _verDetalles = !_verDetalles;
             Actualizar();
             if (_verDetalles) AlFinalDeLaLista();
+            if (_verDetalles && _cuerpo.AutoScroll) _cuerpo.ScrollControlIntoView(_detalle);   // [29-nov-2026] el marco entero a la vista
         }
 
         /// <summary>Vuelve a decidir que se ve (aspecto, tarjeta, textos derivados, botones) a partir de lo dicho, y lo coloca.</summary>
@@ -786,7 +787,13 @@ namespace DDCoop.Lanzador
             if (_detalle.Visible)
             {
                 y += hueco;
-                int h = Math.Max(l.Px(120), alto - y);
+                // [29-nov-2026] Leve 3 de la ronda 2 del revisor: el marco nunca se sale de lo que se ve del cuerpo (con la letra enorme,
+                // su minimo de 120 px x zoom lo sacaba por abajo y habia que desplazar el cuerpo Y la lista). Si debajo de la cabecera caben
+                // 120 px o al menos tres lineas de la lista, ocupa justo eso; si no, todo el alto que se ve y, al abrirlo, se pone a la vista
+                // (CambiarVista): en los dos casos solo se desplaza la lista.
+                int queda = alto - y;
+                int tresLineas = 3 * Texto.AltoDeLinea(l.Detalle) + 2 * l.Px(12);
+                int h = queda >= l.Px(120) || queda >= tresLineas ? queda : alto;
                 _detalle.Bounds = new Rectangle(x, y + dy, ancho, h);
                 return y + h;
             }
