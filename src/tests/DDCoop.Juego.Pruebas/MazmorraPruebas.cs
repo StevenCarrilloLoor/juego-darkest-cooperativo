@@ -162,6 +162,75 @@ public class MazmorraPruebas
         Assert.Null(InterfazDeMazmorra.Llama(b, Ancho));
     }
 
+    // ---- [28-nov-2026, seguimiento 7 b del port] ir a una sala con el inventario a la vista ---------------------------
+
+    /// <summary>Capturas de verdad del laboratorio (1280x720, ruinas-entrada, 5-oct-2026): el panel con el INVENTARIO y oro
+    /// (1.025 de oro y una gema, tras coger un botin) y el panel con el MAPA en rooH.</summary>
+    private static string CapturaDelLab(string nombre) => Path.Combine(Rutas.Lab, "evidencia", "mazmorra", "exploracion", nombre);
+
+    /// <summary>[Refutacion parcial, MEDIDO 28-nov-2026] Con el inventario y ORO a la vista el detector NO ve ninguna llama: el
+    /// oro es amarillo, no el naranja de la llama (0 pixeles «llama» en el panel). En el mapa de la misma mazmorra la ve donde
+    /// la midieron las e2e (802,682 en rooH). La falsa llama del 6-oct (817,700) era la cifra naranja de una casilla (prueba de
+    /// arriba).</summary>
+    [Fact]
+    public void Con_el_inventario_y_oro_a_la_vista_el_detector_no_ve_llama_y_en_el_mapa_si()
+    {
+        string inventario = CapturaDelLab("e09-botin-cogido.png"), mapa = CapturaDelLab("e02-mapa.png");
+        if (!File.Exists(inventario) || !File.Exists(mapa)) return;                     // sin laboratorio no hay capturas
+        var (ancho, _, bgra) = Png.Leer(inventario);
+        Assert.Equal(0, InterfazDeMazmorra.Contar(bgra, ancho, InterfazDeMazmorra.RectMapa, InterfazDeMazmorra.EsLlama));
+        Assert.Null(InterfazDeMazmorra.Llama(bgra, ancho));
+        var (ancho2, _, bgra2) = Png.Leer(mapa);
+        Assert.Equal((802, 682), InterfazDeMazmorra.Llama(bgra2, ancho2));
+    }
+
+    /// <summary>Lo que hace <see cref="InterfazDeMazmorra.PulsarSala"/> en un panel de pega: cada vez que «ensena el mapa»
+    /// devuelve la siguiente llama de la lista (la ultima se repite) y el viaje solo arranca con un clic en el punto bueno.</summary>
+    private static (InterfazDeMazmorra.ClicEnElMapa R, List<(int X, int Y)> Clics, int Vistas) Pulsar(
+        (int X, int Y)?[] llamas, (int X, int Y) bueno, int dx, int dy)
+    {
+        var clics = new List<(int X, int Y)>();
+        int vistas = 0;
+        var r = InterfazDeMazmorra.PulsarSala(() => llamas[Math.Min(vistas++, llamas.Length - 1)], dx, dy,
+            (x, y) => clics.Add((x, y)), () => clics.Count > 0 && clics[^1] == bueno, "rooG");
+        return (r, clics, vistas);
+    }
+
+    /// <summary>[El fallo] La orden «sala» (Operaciones.IrASala) daba por buena la PRIMERA llama estable y hacia UN clic sin mirar si el
+    /// viaje arrancaba: con una llama falsa (la del inventario del 6-oct, 817,700) el clic caia fuera de la sala y esperaba 90 s
+    /// para nada. Ahora, como el camino de H4: si el viaje no arranca, vuelve a ensenar el mapa y repite, y el clic bueno llega.
+    /// La llama buena y el desplazamiento son los de las e2e (llama 802,682; rooH -> rooG = (0,-51)).</summary>
+    [Fact]
+    public void Si_el_clic_en_el_mapa_no_arranca_el_viaje_se_vuelve_a_ensenar_el_mapa_y_se_repite()
+    {
+        var (r, clics, vistas) = Pulsar([(817, 700), (802, 682)], (802, 631), 0, -51);
+        Assert.True(r.Arranco);
+        Assert.Equal([(817, 649), (802, 631)], clics);                       // el primero, en falso; el segundo, el bueno
+        Assert.Equal(2, vistas);                                               // se volvio a ensenar el mapa antes del segundo
+        Assert.Equal(2, r.Clics);
+        Assert.Contains("clic en el mapa (802,631) = llama 802,682 + (0,-51)", r.Relato);
+    }
+
+    [Fact]
+    public void Si_el_viaje_no_arranca_nunca_o_no_hay_llama_lo_dice_sin_pulsar_de_mas()
+    {
+        var nunca = Pulsar([(817, 700)], (802, 631), 0, -51);
+        Assert.False(nunca.R.Arranco);
+        Assert.Equal(6, nunca.Clics.Count);                                    // seis intentos, como el camino de H4
+        Assert.Equal(6, nunca.R.Clics);
+
+        var sinLlama = Pulsar([null], (802, 631), 0, -51);
+        Assert.False(sinLlama.R.Arranco);
+        Assert.Empty(sinLlama.Clics);
+        Assert.Equal("no veo la llama del grupo en el panel del mapa", sinLlama.R.Porque);
+
+        // La sala cae fuera del panel del mapa: no se pulsa (centrar o arrastrar el mapa esta SIN PORTAR).
+        var fuera = Pulsar([(1060, 682)], (1115, 686), 55, 4);
+        Assert.False(fuera.R.Arranco);
+        Assert.Empty(fuera.Clics);
+        Assert.StartsWith("la sala rooG cae fuera del panel del mapa", fuera.R.Porque);
+    }
+
     [Fact]
     public void Las_zonas_de_la_porteria_de_mazmorra_llevan_prefijo_y_no_pisan_las_de_combate()
     {

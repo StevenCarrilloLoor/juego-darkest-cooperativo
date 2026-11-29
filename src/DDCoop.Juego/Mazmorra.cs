@@ -617,6 +617,49 @@ public static class InterfazDeMazmorra
         return EnLaCifraDeUnaCasilla(centro.Item1 / f, centro.Item2 / f) ? null : centro;
     }
 
+    /// <summary>Lo que salio de <see cref="PulsarSala"/>: si el viaje arranco, cuantos clics se dieron en el mapa, lo apuntado
+    /// y el porque del ultimo intento sin clic.</summary>
+    public sealed record ClicEnElMapa(bool Arranco, int Clics, IReadOnlyList<string> Relato, string Porque);
+
+    /// <summary>
+    /// [28-nov-2026, seguimiento 7 b del port] Pulsar la sala a (<paramref name="dx"/>, <paramref name="dy"/>) px de la llama del
+    /// grupo en el panel del mapa hasta que el viaje ARRANQUE: el camino comun de la orden de mazmorra de H4
+    /// (<c>JuegoEnMarcha.IrASala</c>) y de la orden «sala» (<c>Operaciones.IrASala</c>), que antes daba por buena la primera llama y
+    /// hacia un solo clic. En CADA intento se vuelve a ensenar el mapa (<paramref name="mostrarMapa"/>: pestana del mapa y
+    /// llama) y se lee la llama; si el punto cae fuera del panel no se pulsa; tras el clic, <paramref name="arranco"/> dice si el
+    /// juego echo a andar (en el registro). [MEDIDO 2026-10-06/07, e2e_h4, los dos juegos] con el INVENTARIO a la vista el
+    /// detector tomo por llama la cifra naranja de una casilla (817,700) y el clic no arranco el viaje; con la 26437048 el panel
+    /// entra ensenando el inventario y el juego ignora la pestana 5-9 s recien entrado [MEDIDO 27-nov]. Con un clic en falso,
+    /// el siguiente intento lo arregla.
+    /// </summary>
+    public static ClicEnElMapa PulsarSala(Func<(int X, int Y)?> mostrarMapa, int dx, int dy, Action<int, int> clic, Func<bool> arranco,
+        string sala, int intentos = 6)
+    {
+        var relato = new List<string>();
+        var r = RectMapa;
+        string porque = "";
+        int clics = 0;
+        for (int intento = 0; intento < intentos; intento++)
+        {
+            var llama = mostrarMapa();
+            if (llama is null) { porque = "no veo la llama del grupo en el panel del mapa"; continue; }
+            int x = llama.Value.X + dx, y = llama.Value.Y + dy;
+            if (x < r.X0 + 10 || x > r.X1 - 10 || y < r.Y0 + 10 || y > r.Y1 - 10)
+            {
+                porque = $"la sala {sala} cae fuera del panel del mapa ({x},{y}; llama {llama.Value.X},{llama.Value.Y}): centrar o arrastrar el mapa esta SIN PORTAR";
+                relato.Add(porque);
+                continue;
+            }
+
+            clic(x, y);
+            clics++;
+            relato.Add($"clic en el mapa ({x},{y}) = llama {llama.Value.X},{llama.Value.Y} + ({dx},{dy})");
+            if (arranco()) return new ClicEnElMapa(true, clics, relato, "");
+        }
+
+        return new ClicEnElMapa(false, clics, relato, porque);
+    }
+
     /// <summary>[MEDIDO 2026-10-07, e2e_h4, los dos juegos] con el INVENTARIO a la vista, la cifra NARANJA del monton de
     /// un objeto (esquina inferior izquierda de su casilla) pasa por «llama»: se vio en (817,700), la esquina de
     /// `inventario_4_2` (816..864, 605..701), y el clic «en el mapa» caia sobre el inventario. Una «llama» en esa franja

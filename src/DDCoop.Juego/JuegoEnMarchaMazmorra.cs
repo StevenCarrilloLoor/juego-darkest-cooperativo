@@ -450,32 +450,16 @@ public sealed partial class JuegoEnMarcha
         // siempre entra y lo que se ve como «llama» no lo es (817,700 frente a la de verdad, 855,586): el primer intento
         // pulso 4 veces el MISMO punto equivocado. Como `mazmorra.elegir_sala`, en CADA intento se vuelve a mostrar el
         // mapa (pestana) y a leer la llama.
+        // [28-nov-2026] El mismo camino que la orden «sala» (Operaciones.IrASala): InterfazDeMazmorra.PulsarSala.
         var (dx, dy) = mapa.DesdeLaLlama(sala, destino);
-        var r = InterfazDeMazmorra.RectMapa;
         double xSala = Ops.XDelGrupo() ?? 0;
         long marca = Marca();
-        bool enCamino = false;
-        string porque = "";
-        for (int intento = 0; intento < 6 && !enCamino; intento++)
-        {
-            var llama = Ops.MostrarMapa();
-            if (llama is null) { porque = "no veo la llama del grupo en el panel del mapa"; continue; }
-            int x = llama.Value.X + dx, y = llama.Value.Y + dy;
-            if (x < r.X0 + 10 || x > r.X1 - 10 || y < r.Y0 + 10 || y > r.Y1 - 10)
-            {
-                porque = $"la sala {destino} cae fuera del panel del mapa ({x},{y}; llama {llama.Value.X},{llama.Value.Y}): centrar o arrastrar el mapa esta SIN PORTAR";
-                relato.Add(porque);
-                continue;
-            }
-
-            Ops.ClicYAparcar(x, y);
-            relato.Add($"clic en el mapa ({x},{y}) = llama {llama.Value.X},{llama.Value.Y} + ({dx},{dy})");
-            enCamino = Hasta(() => Desde(marca).Any(e => e.Tipo == TipoSuceso.InicioCombate || e.Tipo == TipoSuceso.Zona && e["zona"] == pasillo) ? "si" : null, 3000) is not null;
-        }
-
-        if (!enCamino && porque.Length > 0 && !relato.Any(l => l.StartsWith("clic en el mapa", StringComparison.Ordinal))) return no(porque);
-
-        if (!enCamino) return no($"el clic en {destino} no arranco el viaje por {pasillo}");
+        var pulsado = InterfazDeMazmorra.PulsarSala(() => Ops.MostrarMapa(), dx, dy, (x, y) => Ops.ClicYAparcar(x, y),
+            () => Hasta(() => Desde(marca).Any(e => e.Tipo == TipoSuceso.InicioCombate || e.Tipo == TipoSuceso.Zona && e["zona"] == pasillo) ? "si" : null, 3000) is not null,
+            destino);
+        relato.AddRange(pulsado.Relato);
+        if (!pulsado.Arranco && pulsado.Porque.Length > 0 && pulsado.Clics == 0) return no(pulsado.Porque);
+        if (!pulsado.Arranco) return no($"el clic en {destino} no arranco el viaje por {pasillo}");
         _origen = sala;
         _destino = destino;
         // [H4c, MEDIDO 2026-10-16, e2e_h4b -Solo] recien dicho `move to area` la X del grupo aun es la de la SALA (600 en

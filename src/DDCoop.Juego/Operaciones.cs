@@ -439,11 +439,33 @@ public sealed partial class Operaciones
         // `m_IsInputActive=1` al primer `move to area 'cor...` 5-9 s en las 8 idas por aqui que salieron bien; con 8 s,
         // JuegoRealPruebas.D (dos juegos a la vez) fallo 3 de 5 veces sin que P llegara a andar]. Si el mapa sale antes, no
         // se espera nada de mas.
-        var aqui = MostrarMapa(20000);
-        if (aqui == null) throw new FalloNativo("no encuentro la sala actual en el mapa");
-        Clic(aqui.Value.X + dx * PasoMapa, aqui.Value.Y + 4 + dy * PasoMapa);
+        // [28-nov-2026, seguimiento 7 b del port] Antes se daba por buena la PRIMERA llama estable y se hacia un solo clic, sin
+        // mirar si el viaje arrancaba: con el inventario a la vista el detector ya tomo por llama otra cosa (6-oct, «817,700») y
+        // el clic en falso dejaba a Seguir 90 s esperando para nada. Ahora es el camino de H4 (InterfazDeMazmorra.PulsarSala):
+        // tras cada clic, 3 s para ver en el registro que el grupo echa a andar (`move to area` o `Battle!`); si no, se vuelve a
+        // ensenar el mapa y se repite (6 intentos; el primero con el plazo largo, los demas con el normal).
+        int vistas = 0;
+        var r = InterfazDeMazmorra.PulsarSala(() => MostrarMapa(vistas++ == 0 ? 20000 : 5000), dx * PasoMapa, 4 + dy * PasoMapa, Clic,
+            () => EsperarArranque(inicio, 3000), $"a ({dx},{dy}) de la actual");
+        if (r.Clics == 0) throw new FalloNativo("no encuentro la sala actual en el mapa" + (r.Porque.StartsWith("la sala", StringComparison.Ordinal) ? ": " + r.Porque : ""));
+        if (!r.Arranco) throw new FalloNativo($"el clic en la sala a ({dx},{dy}) no arranco el viaje en {r.Clics} intentos ({string.Join("; ", r.Relato)})");
         Thread.Sleep(600);
         return Seguir(inicio, plazoMs);
+    }
+
+    /// <summary>¿Ha echado a andar el grupo desde la linea <paramref name="inicio"/> del registro (`move to area` o `Battle!`)?
+    /// Espera como mucho <paramref name="plazoMs"/>.</summary>
+    private bool EsperarArranque(int inicio, int plazoMs)
+    {
+        var reloj = System.Diagnostics.Stopwatch.StartNew();
+        do
+        {
+            if (Log().Skip(inicio).Any(l => l.Contains("move to area '", StringComparison.Ordinal) || l.Contains("Battle!", StringComparison.Ordinal)))
+                return true;
+            Thread.Sleep(150);
+        } while (reloj.ElapsedMilliseconds < plazoMs);
+
+        return false;
     }
 
     public string Seguir(int inicio = -1, int plazoMs = 90000)
