@@ -20,9 +20,16 @@ Lo que NO hace: no toca A y B del laboratorio, no lanza la version de Steam, no 
   con A y B vivas espera); si no deja, espera 5 minutos y repite (hasta -EsperaDeMemoriaMinutos).
 
 Uso:  powershell -NoProfile -ExecutionPolicy Bypass -File "<...>\Cooperativo DD1\herramientas\e2e_h4\e2e_h4b.ps1" -Pasadas 3
-Opciones: como e2e_h4.ps1 (-Pasadas, -Fallo, -EnOrden (3), -Solo, -SinCompilar, -Laboratorio, -EsperaDeMemoriaMinutos,
-  -PlazoBarrera) y -Plan media|fin (fin: -EstadoP <carpeta de partida> -Ruta sala,sala: la mision se COMPLETA en la ultima
-  sala y la lider da FIN). Sale con 0 si TODAS las pasadas dan BIEN. Cada pasada deja su carpeta en
+Opciones: como e2e_h4.ps1 (-Pasadas, -Fallo, -EnOrden (3; con -Plan trampa, 2: ver abajo), -Solo, -SinCompilar,
+  -Laboratorio, -EsperaDeMemoriaMinutos, -PlazoBarrera) y -Plan media|fin|trampa (fin: -EstadoP <carpeta de partida> -Ruta
+  sala,sala: la mision se COMPLETA en la ultima sala y la lider da FIN; trampa: lo mismo desde un estado con una trampa VISTA
+  por delante, que la lider desarma, p. ej. -EstadoP <proyecto>\herramientas\e2e_h4\estados\medir-coPQ-trampa-vista
+  -Ruta rooQ -Destino rooQ). [28-nov-2026] Con -Plan trampa y SIN -EnOrden la desincronizacion se provoca en la orden 2
+  (la de la trampa), no en la 3: desde el arreglo A-1 del robo la lider da 4 ordenes (IrASala, Trampa, Botin, Retirar) y no
+  5; provocada en la 3 (Botin coger), la reparacion recargaba justo antes de la retirada y la comprobacion (b) no tenia nada
+  que comparar tras la ultima carga ("0 de 0": FALLO de la prueba, no del producto). En la 2, tras reparar quedan el combate
+  de rooQ, el botin y la retirada (525/525 tiradas y 1225/1225 sucesos el 28-nov). (b) sigue exigiendo mas de 0. Con
+  -EnOrden explicito manda el que se de. Sale con 0 si TODAS las pasadas dan BIEN. Cada pasada deja su carpeta en
   herramientas\e2e_h4\ejecuciones\<fecha>-<plan>-<fallo|solo>. Este fichero va en ASCII a proposito (PowerShell 5.1 lee
   mal los acentos sin marca BOM).
 #>
@@ -44,6 +51,8 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+# [28-nov-2026] El plan trampa provoca en la orden de la trampa (la 2) si no se pide otra: ver la cabecera.
+if ($Plan -eq 'trampa' -and -not $PSBoundParameters.ContainsKey('EnOrden')) { $EnOrden = 2 }
 $env:PYTHONDONTWRITEBYTECODE = '1'
 $env:DOTNET_CLI_TELEMETRY_OPTOUT = '1'; $env:DOTNET_NOLOGO = '1'
 $aqui = Split-Path -Parent $MyInvocation.MyCommand.Path
