@@ -1,6 +1,6 @@
 // probador: las pruebas del lanzador de un clic. C# 5 (lo compila probar-lanzador.ps1 con el csc.exe de Windows junto con
-// src\DDCoop.Lanzador\Logica.cs). Dos modos:
-//   probador logica                         pruebas de la logica pura (PruebasDeLogica.cs)
+// src\DDCoop.Lanzador\Logica.cs y VistaDePasos.cs). Dos modos:
+//   probador logica                         pruebas de la logica pura (PruebasDeLogica.cs) y de lo que ensena la ventana (PruebasDeLaVentana.cs)
 //   probador e2e --exe <lanzador.exe> --zip <paquete.zip> --huella <sha256 del zip> --laboratorio <Darkest Laboratorio>
 //                --salida <carpeta NUEVA fuera de TRABAJOS GENERATIVOS>
 // El e2e copia el lanzador y el paquete a <salida>\publica (hace de C:\Users\Public\Documents\Cooperativo Darkest), usa
@@ -73,6 +73,7 @@ namespace DDCoop.Lanzador.Probador
             {
                 var i = new Informe(null);
                 PruebasDeLogica.Correr(i);
+                PruebasDeLaVentana.Correr(i);   // [28-nov-2026] VistaDePasos.cs: lo que ensena la ventana del lienzo
                 i.Decir(i.Fallos == 0 ? "RESULTADO: BIEN" : "RESULTADO: MAL (" + i.Fallos + " fallos)");
                 return i.Fallos == 0 ? 0 : 1;
             }

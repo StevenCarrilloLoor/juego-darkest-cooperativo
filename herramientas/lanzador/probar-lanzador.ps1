@@ -5,8 +5,8 @@ TRABAJOS GENERATIVOS (alli Defender no mira: regla 11 del CLAUDE.md global). SIN
 Que hace:
   [0] lab.py huella (51 ficheros, e3886ab2...) y lab.py estado (F no puede estar viva); puertos 34333/33333/34334; el paquete
       tiene que llevar al lado su huella de referencia (<zip>.sha256, de crear-paquete.ps1) y cuadrar con ella (no se cambia).
-  [1] compila el probador (herramientas\lanzador\Probador + src\DDCoop.Lanzador\Logica.cs) con el csc.exe de Windows y corre
-      sus pruebas de LOGICA; con -Mutantes, ademas, 14 copias ROTAS a proposito de Logica.cs: cada una tiene que hacer fallar
+  [1] compila el probador (herramientas\lanzador\Probador + src\DDCoop.Lanzador\Logica.cs y VistaDePasos.cs) con el csc.exe de
+      Windows y corre sus pruebas de LOGICA (y las de lo que ensena la ventana, 28-nov-2026); con -Mutantes, ademas, 14 copias ROTAS a proposito de Logica.cs: cada una tiene que hacer fallar
       las pruebas (la fuente no se toca: los mutantes son copias en la carpeta de la prueba).
   [2] el e2e (probador e2e): copia el lanzador y el paquete a <carpeta>\prueba\publica (hace de C:\Users\Public\Documents\
       Cooperativo Darkest) y usa <carpeta>\prueba\local\DDCoop como carpeta de trabajo (hace de %LOCALAPPDATA%\DDCoop):
@@ -103,7 +103,9 @@ Decir "[0] Carpeta de la prueba (fuera de TRABAJOS GENERATIVOS): $Carpeta"
 
 # ---- [1] El probador y las pruebas de logica (y los mutantes) ---------------------------------------------------------------
 $logica = Join-Path $proyecto 'src\DDCoop.Lanzador\Logica.cs'
-$fuentesProbador = @((Join-Path $aqui 'Probador\Probador.cs'), (Join-Path $aqui 'Probador\PruebasDeLogica.cs'))
+$fuentesProbador = @((Join-Path $aqui 'Probador\Probador.cs'), (Join-Path $aqui 'Probador\PruebasDeLogica.cs'),
+    # [28-nov-2026] lo que ensena la ventana del lienzo (src\DDCoop.Lanzador\VistaDePasos.cs) y sus pruebas
+    (Join-Path $aqui 'Probador\PruebasDeLaVentana.cs'), (Join-Path $proyecto 'src\DDCoop.Lanzador\VistaDePasos.cs'))
 function Compilar-Probador([string]$salidaExe, [string]$logicaCs) {
     $a = @('/nologo', '/target:exe', '/platform:anycpu', '/codepage:65001', '/utf8output', '/warn:4', ('/out:' + $salidaExe),
         '/r:System.dll', '/r:System.Core.dll', '/r:System.Drawing.dll', '/r:System.IO.Compression.dll', '/r:System.IO.Compression.FileSystem.dll')

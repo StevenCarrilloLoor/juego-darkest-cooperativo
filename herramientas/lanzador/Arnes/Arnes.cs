@@ -1,0 +1,630 @@
+// Arnes de capturas de la ventana del lanzador (28-nov-2026; docs\LANZADOR-LIENZO.md). Lo compila y corre correr-arnes.ps1 con TODAS
+// las fuentes de src\DDCoop.Lanzador y /main:DDCoop.Lanzador.Arnes.Principal (C# 5, csc de Windows). No arranca el trabajo (Ventana.ArrancarTrabajo =
+// false): le DICTA a la ventana las mismas llamadas que hizo el trabajo de verdad, leidas de un lanzador.log real de probar-lanzador.ps1
+// (titular, paso, indicacion, boton, # ocupado, # fin). Ventana fuera de la pantalla y sin coger el foco; PNG con Control.DrawToBitmap.
+// Ademas: el contrato con las pruebas (lo mismo que CompararVentana del probador, por WM_GETTEXT), que nada se corte, el orden de Tab,
+// la barra de titulo (WM_NCHITTEST), la «✕»/SC_CLOSE, Alt+F4, Esc e Intro, y los estilos de la ventana para la barra de tareas.
+// Uso: arnes.exe <registro.log> <registro-paquete-roto.log> <carpeta lienzo png> <salida>
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Drawing.Imaging;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Windows.Forms;
+
+namespace DDCoop.Lanzador.Arnes
+{
+    internal static class Principal
+    {
+        private static int _fallos, _oks;
+        private static StreamWriter _informe;
+
+        private static void Decir(string t)
+        {
+            Console.WriteLine(t);
+            _informe.WriteLine(t);
+            _informe.Flush();
+        }
+
+        private static bool Comprobar(bool si, string t)
+        {
+            if (si) { _oks++; Decir("  [ok] " + t); }
+            else { _fallos++; Decir("  [FALLO] " + t); }
+            return si;
+        }
+
+        [STAThread]
+        private static int Main(string[] args)
+        {
+            Console.OutputEncoding = new UTF8Encoding(false);
+            Nativo.SetProcessDPIAware();
+            Application.EnableVisualStyles();
+            Application.SetCompatibleTextRenderingDefault(false);
+            string log = args[0], logRoto = args[1], lienzo = args[2], salida = args[3];
+            Directory.CreateDirectory(salida);
+            _informe = new StreamWriter(Path.Combine(salida, "arnes.txt"), false, new UTF8Encoding(false));
+            Decir("=== arnes de la ventana del lanzador (" + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture) + ") ===");
+            Decir("Este PC: escala de Windows " + Ventana.EscalaDeWindows().ToString("0.00", CultureInfo.InvariantCulture) + ", texto " +
+                  Ventana.TextoDeWindows().ToString("0.00", CultureInfo.InvariantCulture) + ", Contraste alto " + SystemInformation.HighContrast +
+                  ", area de trabajo " + Screen.PrimaryScreen.WorkingArea + ", MessageBoxFont " + SystemFonts.MessageBoxFont.Name + " " + SystemFonts.MessageBoxFont.SizeInPoints + " pt");
+
+            var sesiones = Sesiones(log);
+            var rotas = Sesiones(logRoto);
+            Decir("registro: " + sesiones.Count + " sesiones; paquete roto: " + rotas.Count + " sesiones");
+
+            var instalacion = sesiones.First(s => s.Any(l => l.StartsWith("titular: Preparando", StringComparison.Ordinal)) && Motivo(s) == "app-abierta");
+            int copiando = instalacion.FindIndex(l => l.StartsWith("paso:    Copiando el paquete a", StringComparison.Ordinal));
+            var estados = new List<Estado>
+            {
+                new Estado("Main", instalacion, copiando + 1),
+                new Estado("Listo", instalacion, -1),
+                new Estado("Fallo", rotas.First(s => Motivo(s).StartsWith("instalador codigo=", StringComparison.Ordinal)), -1),
+                new Estado("OneDrive", sesiones.First(s => Motivo(s) == "documentos"), -1),
+                new Estado("FaltaPrograma", sesiones.First(s => Motivo(s) == "runtime"), -1),
+                new Estado("FaltaJuego", sesiones.First(s => Motivo(s) == "juego"), -1),
+            };
+
+            // 1. Los seis estados del lienzo a 96, 144 y 192 ppp, con su par lado a lado.
+            foreach (var z in new[] { 1f, 1.25f, 1.5f, 2f })
+            {
+                int ppp = (int)Math.Round(96 * z);
+                Decir("");
+                Decir("--- zoom " + z.ToString("0.##", CultureInfo.InvariantCulture) + " (" + ppp + " ppp) ---");
+                foreach (var e in estados)
+                {
+                    string png = Path.Combine(salida, e.Nombre + "-ventana-" + ppp + ".png");
+                    using (var v = Reproducir(e, z, salida))
+                    {
+                        Capturar(v, png);
+                        Contrato(e, v, e.Nombre + " a " + ppp + " ppp");
+                        NadaCortado(v, e.Nombre + " a " + ppp + " ppp");
+                        Decir("    " + e.Nombre + ": ventana " + v.Width + "x" + v.Height + " -> " + png);
+                    }
+
+                    string pngLienzo = Path.Combine(lienzo, e.Nombre + "-lienzo-" + ppp + ".png");
+                    if (File.Exists(pngLienzo)) Par(pngLienzo, png, Path.Combine(salida, "par-" + e.Nombre + "-" + ppp + ".png"), e.Nombre, ppp);
+                }
+            }
+
+            // 2. Letra grande: «Hacer el texto mas grande» al 225 % con escala 100 %, 150 % (la de este PC) y 200 %.
+            Decir("");
+            Decir("--- letra grande (zoom = escala x texto) ---");
+            foreach (var z in new[] { 2.25f, 3.375f, 4.5f })
+            {
+                foreach (var e in estados)
+                {
+                    string png = Path.Combine(salida, "grande-" + e.Nombre + "-zoom" + z.ToString("0.###", CultureInfo.InvariantCulture) + ".png");
+                    using (var v = Reproducir(e, z, salida))
+                    {
+                        Capturar(v, png);
+                        Contrato(e, v, e.Nombre + " a zoom " + z.ToString("0.###", CultureInfo.InvariantCulture));
+                        NadaCortado(v, e.Nombre + " a zoom " + z.ToString("0.###", CultureInfo.InvariantCulture));
+                        var cuerpo = v.Controls.OfType<Panel>().First();
+                        Decir("    " + e.Nombre + " zoom " + z.ToString("0.###", CultureInfo.InvariantCulture) + ": ventana " + v.Width + "x" + v.Height + ", cuerpo desplazable=" + cuerpo.AutoScroll + " -> " + Path.GetFileName(png));
+                    }
+                }
+            }
+
+            // 3. Todas las demas sesiones de los dos registros (estados que el lienzo no dibuja), a 96 ppp.
+            Decir("");
+            Decir("--- el resto de estados de los registros, a 96 ppp ---");
+            int k = 0;
+            foreach (var s in sesiones.Concat(rotas))
+            {
+                k++;
+                var e = new Estado("sesion" + k.ToString("00", CultureInfo.InvariantCulture) + "-" + Motivo(s).Replace(' ', '_').Replace('=', '-'), s, -1);
+                string png = Path.Combine(salida, "otros-" + e.Nombre + ".png");
+                using (var v = Reproducir(e, 1f, salida))
+                {
+                    Capturar(v, png);
+                    Contrato(e, v, e.Nombre);
+                    NadaCortado(v, e.Nombre);
+                }
+            }
+
+            // 4. Contraste alto (forzado: los colores del sistema de ahora, sin tocar el ajuste de Windows).
+            Decir("");
+            Decir("--- contraste alto (colores del sistema) ---");
+            Paleta.ContrasteAltoForzado = true;
+            foreach (var e in estados)
+                using (var v = Reproducir(e, 1f, salida))
+                    Capturar(v, Path.Combine(salida, "contraste-" + e.Nombre + ".png"));
+            Paleta.ContrasteAltoForzado = false;
+
+            // Sin «Mostrar animaciones en Windows»: la barra de avance son rayas quietas (sin porcentaje ni movimiento).
+            using (var v = Reproducir(estados.First(e => e.Nombre == "Main"), 1f, salida))
+            {
+                var t = Todos(v).OfType<TarjetaDePasos>().First();
+                t.BarraConRayas = true;
+                t.Invalidate();
+                Capturar(v, Path.Combine(salida, "Main-sin-animaciones-96.png"));
+                Comprobar(t.HayEnCurso && !t.Barra.IsEmpty, "Main sin animaciones: el paso en curso tiene su barra (rayas quietas)");
+            }
+
+            // 5. Vista de detalles, foco visible y teclado.
+            Decir("");
+            Decir("--- detalles, foco y teclado ---");
+            Teclado(estados, salida);
+
+            Decir("");
+            Decir("RESULTADO: " + (_fallos == 0 ? "BIEN" : "MAL") + " (" + _oks + " comprobaciones, " + _fallos + " fallos)");
+            _informe.Dispose();
+            return _fallos == 0 ? 0 : 1;
+        }
+
+        // ---- Registro -> sesiones -> llamadas a la ventana ------------------------------------------------------------------------
+
+        private sealed class Estado
+        {
+            public readonly string Nombre;
+            public readonly List<string> Lineas;
+
+            public Estado(string nombre, List<string> sesion, int hasta)
+            {
+                Nombre = nombre;
+                Lineas = hasta < 0 ? sesion : sesion.Take(hasta).ToList();
+            }
+        }
+
+        private static List<List<string>> Sesiones(string log)
+        {
+            var r = new List<List<string>>();
+            List<string> actual = null;
+            foreach (var crudo in File.ReadAllLines(log, Encoding.UTF8))
+            {
+                string l = crudo.Length >= 22 && crudo.Substring(19, 3) == " | " ? crudo.Substring(22) : crudo;
+                if (l.StartsWith("# inicio pid=", StringComparison.Ordinal))
+                {
+                    actual = new List<string>();
+                    r.Add(actual);
+                }
+
+                if (actual != null) actual.Add(l);
+            }
+
+            return r;
+        }
+
+        private static string Motivo(List<string> s)
+        {
+            var fin = s.FirstOrDefault(l => l.StartsWith("# fin ", StringComparison.Ordinal));
+            if (fin == null) return "";
+            int a = fin.IndexOf(" motivo=", StringComparison.Ordinal) + 8, b = fin.LastIndexOf(" cierre=", StringComparison.Ordinal);
+            return fin.Substring(a, b - a);
+        }
+
+        /// <summary>El tono del ULTIMO titular segun el motivo del «# fin» (la misma tabla que Trabajo.cs); los de antes, Normal.</summary>
+        private static Tono TonoFinal(string motivo)
+        {
+            switch (motivo)
+            {
+                case "documentos": case "runtime": case "steam": case "juego": case "juego-a-medias": case "app-anterior-abierta": case "ya-abierto":
+                    return Tono.Aviso;
+                case "comprobado-preparar": case "comprobado-abierta": case "comprobado-abrir": case "app-ya-abierta": case "app-abierta":
+                    return Tono.Bien;
+                case "app-lenta": case "ayuda":
+                    return Tono.Normal;
+                default:
+                    return Tono.Mal;
+            }
+        }
+
+        private static Ventana Reproducir(Estado e, float zoom, string salida)
+        {
+            Ventana.ZoomForzado = zoom;
+            var v = new Ventana(Opciones.Leer(new[] { "--fuera-de-pantalla" }), new Registro(Path.Combine(salida, "arnes-lanzador.log")), @"C:\junto", @"C:\carpeta", false);
+            v.ArrancarTrabajo = false;
+            v.Show();
+            var s = e.Lineas;
+            int ultimoTitular = s.FindLastIndex(l => l.StartsWith("titular: ", StringComparison.Ordinal));
+            bool conFin = s.Any(l => l.StartsWith("# fin ", StringComparison.Ordinal));
+            var tono = TonoFinal(Motivo(s));
+            for (int i = 0; i < s.Count; i++)
+            {
+                string l = s[i];
+                if (l.StartsWith("titular: ", StringComparison.Ordinal)) v.Titular(l.Substring(9), conFin && i == ultimoTitular ? tono : Tono.Normal);
+                else if (l.StartsWith("paso: ", StringComparison.Ordinal)) v.Decir(l.Substring(6));
+                else if (l.StartsWith("indicación: ", StringComparison.Ordinal))
+                {
+                    var bloque = new List<string>();
+                    while (i < s.Count && s[i].StartsWith("indicación: ", StringComparison.Ordinal)) bloque.Add(s[i++].Substring(12));
+                    i--;
+                    v.Indicar(string.Join("\r\n", bloque.ToArray()));
+                }
+                else if (l.StartsWith("botón: «", StringComparison.Ordinal))
+                {
+                    int fin = l.IndexOf("» (abre ", StringComparison.Ordinal);
+                    v.Boton(l.Substring(8, fin - 8), l.Substring(fin + 8, l.Length - (fin + 8) - " si se pulsa)".Length));
+                }
+                else if (l == "# ocupado=si") v.Ocupado(true);
+                else if (l == "# ocupado=no") v.Ocupado(false);
+                else if (l.StartsWith("# fin codigo=", StringComparison.Ordinal))
+                {
+                    int codigo = int.Parse(l.Substring(13, l.IndexOf(' ', 13) - 13), CultureInfo.InvariantCulture);
+                    v.Terminar(codigo, Motivo(s), l.EndsWith(" cierre=solo", StringComparison.Ordinal));
+                }
+            }
+
+            v.Ocupado(false);
+            return v;
+        }
+
+        private static void Capturar(Form v, string png)
+        {
+            using (var bmp = new Bitmap(v.Width, v.Height, PixelFormat.Format24bppRgb))
+            {
+                v.DrawToBitmap(bmp, new Rectangle(0, 0, v.Width, v.Height));
+                bmp.Save(png, ImageFormat.Png);
+            }
+        }
+
+        // ---- El contrato con probar-lanzador (lo mismo que su CompararVentana, por WM_GETTEXT) ----------------------------------
+
+        private sealed class Hija
+        {
+            public IntPtr Hwnd;
+            public string Clase, Texto;
+            public bool Visible;
+        }
+
+        private static List<Hija> Hijas(IntPtr padre)
+        {
+            var lista = new List<Hija>();
+            EnumChildWindows(padre, delegate(IntPtr h, IntPtr l)
+            {
+                var clase = new StringBuilder(256);
+                GetClassNameW(h, clase, clase.Capacity);
+                lista.Add(new Hija { Hwnd = h, Clase = clase.ToString(), Texto = TextoDe(h), Visible = IsWindowVisible(h) });
+                return true;
+            }, IntPtr.Zero);
+            return lista;
+        }
+
+        private static string TextoDe(IntPtr h)
+        {
+            int largo = SendMessageW(h, 0x000E, IntPtr.Zero, IntPtr.Zero).ToInt32();
+            var b = new StringBuilder(Math.Max(16, largo + 2));
+            SendMessageW(h, 0x000D, new IntPtr(b.Capacity), b);
+            return b.ToString();
+        }
+
+        private static string Ultimo(List<string> r, string prefijo)
+        {
+            var l = r.LastOrDefault(x => x.StartsWith(prefijo, StringComparison.Ordinal));
+            return l == null ? "" : l.Substring(prefijo.Length);
+        }
+
+        private static string Bloque(List<string> r, string prefijo)
+        {
+            int fin = r.FindLastIndex(x => x.StartsWith(prefijo, StringComparison.Ordinal));
+            if (fin < 0) return "";
+            int ini = fin;
+            while (ini > 0 && r[ini - 1].StartsWith(prefijo, StringComparison.Ordinal)) ini--;
+            return string.Join("\r\n", r.GetRange(ini, fin - ini + 1).Select(x => x.Substring(prefijo.Length)).ToArray());
+        }
+
+        private static void Contrato(Estado e, Ventana v, string et)
+        {
+            var r = e.Lineas;
+            var hijas = Hijas(v.Handle);
+            string titular = Ultimo(r, "titular: ");
+            string ind = Bloque(r, "indicación: ");
+            var pasos = r.Where(l => l.StartsWith("paso: ", StringComparison.Ordinal)).Select(l => l.Substring(6)).ToList();
+            var edit = hijas.Where(h => h.Clase.IndexOf("EDIT", StringComparison.OrdinalIgnoreCase) >= 0).ToList();
+            string esperado = string.Concat(pasos.Select(p => p + "\r\n").ToArray());
+            bool ok = TextoDe(v.Handle) == "Cooperativo de Darkest Dungeon"
+                      && hijas.Any(h => h.Visible && h.Texto == titular)
+                      && (ind.Length == 0 ? !hijas.Any(h => h.Visible && h.Clase.IndexOf("STATIC", StringComparison.OrdinalIgnoreCase) >= 0 && h.Texto.Length > 0 && h.Texto != titular)
+                                          : hijas.Any(h => h.Visible && h.Texto == ind))
+                      && edit.Count == 1 && edit[0].Texto == esperado;
+            var boton = r.FirstOrDefault(l => l.StartsWith("botón: «", StringComparison.Ordinal));
+            if (boton != null)
+            {
+                string texto = boton.Substring(8, boton.IndexOf("» (abre ", StringComparison.Ordinal) - 8);
+                ok = ok && hijas.Any(h => h.Visible && h.Clase.IndexOf("BUTTON", StringComparison.OrdinalIgnoreCase) >= 0 && h.Texto == texto);
+            }
+
+            bool fin = r.Any(l => l.StartsWith("# fin ", StringComparison.Ordinal));
+            if (fin) ok = ok && hijas.Any(h => h.Visible && h.Clase.IndexOf("BUTTON", StringComparison.OrdinalIgnoreCase) >= 0 && h.Texto == "Cerrar");
+            Comprobar(ok, et + ": contrato con probar-lanzador (titular, indicacion " + ind.Length + " letras, lista de " + pasos.Count + " pasos = EDIT, botones" + (fin ? " y «Cerrar»" : "") + ")");
+        }
+
+        /// <summary>Nada se sale de su contenedor (salvo dentro del cuerpo desplazable, que entonces desplaza) y cada texto cabe en
+        /// su control (el alto que mide = el que tiene).</summary>
+        private static void NadaCortado(Ventana v, string et)
+        {
+            var problemas = new List<string>();
+            Recorrer(v, problemas);
+            var cuerpo = v.Controls.OfType<Panel>().First();
+            int contenido = cuerpo.Controls.Cast<Control>().Where(c => c.Visible).Select(c => c.Bottom - cuerpo.AutoScrollPosition.Y).DefaultIfEmpty(0).Max();
+            if (contenido > cuerpo.ClientSize.Height && !cuerpo.AutoScroll) problemas.Add("el cuerpo necesita " + contenido + " px y tiene " + cuerpo.ClientSize.Height + " sin desplazarse");
+            Comprobar(problemas.Count == 0, et + ": nada cortado" + (problemas.Count == 0 ? "" : ": " + string.Join("; ", problemas.ToArray())));
+        }
+
+        private static void Recorrer(Control padre, List<string> problemas)
+        {
+            foreach (Control c in padre.Controls)
+            {
+                if (!c.Visible) continue;
+                bool enDesplazable = padre is ScrollableControl && ((ScrollableControl)padre).AutoScroll;
+                if (!enDesplazable && (c.Left < 0 || c.Top < 0 || c.Right > padre.ClientSize.Width || c.Bottom > padre.ClientSize.Height))
+                    problemas.Add(Nombre(c) + " " + c.Bounds + " fuera de " + Nombre(padre) + " " + padre.ClientSize);
+                if (enDesplazable && (c.Left < 0 || c.Right > padre.ClientSize.Width)) problemas.Add(Nombre(c) + " se sale a lo ancho");
+                var t = c as Titular;
+                if (t != null && t.Medir(t.Width) > t.Height) problemas.Add("titular: necesita " + t.Medir(t.Width) + " px de alto y tiene " + t.Height);
+                var ind = c as Indicacion;
+                if (ind != null && ind.Medir(ind.Width) > ind.Height) problemas.Add("indicacion: necesita " + ind.Medir(ind.Width) + " y tiene " + ind.Height);
+                var ts = c as TextoSuelto;
+                if (ts != null && ts.Medir(ts.Width).Height > ts.Height) problemas.Add("texto «" + ts.Text + "»: necesita " + ts.Medir(ts.Width).Height + " y tiene " + ts.Height);
+                var tj = c as TarjetaDePasos;
+                if (tj != null && tj.Medir(tj.Width) > tj.Height) problemas.Add("tarjeta: necesita " + tj.Medir(tj.Width) + " y tiene " + tj.Height);
+                var b = c as BotonLienzo;
+                if (b != null && b.Clase != ClaseDeBoton.CerrarVentana)
+                {
+                    var s = b.Medir(b.Width);
+                    if (s.Height > b.Height) problemas.Add("boton «" + b.Text + "»: necesita " + s + " y tiene " + b.Size);
+                }
+
+                Recorrer(c, problemas);
+            }
+        }
+
+        private static string Nombre(Control c)
+        {
+            return c.GetType().Name + (c.Text.Length > 0 && c.Text.Length < 30 ? "«" + c.Text + "»" : "");
+        }
+
+        // ---- El par lado a lado ---------------------------------------------------------------------------------------------
+
+        private static void Par(string lienzo, string ventana, string png, string estado, int ppp)
+        {
+            using (var a = Image.FromFile(lienzo))
+            using (var b = Image.FromFile(ventana))
+            using (var f = new Font("Segoe UI", 15, FontStyle.Bold, GraphicsUnit.Pixel))
+            {
+                int cab = 34, m = 16;
+                int w = a.Width + b.Width + 3 * m, h = Math.Max(a.Height, b.Height) + cab + 2 * m;
+                using (var bmp = new Bitmap(w, h, PixelFormat.Format24bppRgb))
+                using (var g = Graphics.FromImage(bmp))
+                {
+                    g.Clear(Color.FromArgb(0x55, 0x55, 0x5A));
+                    TextRenderer.DrawText(g, "Lienzo aprobado (Edge) - " + estado + " - " + ppp + " ppp", f, new Point(m, m), Color.White);
+                    TextRenderer.DrawText(g, "Ventana del lanzador (WinForms) - " + ppp + " ppp", f, new Point(2 * m + a.Width, m), Color.White);
+                    g.DrawImage(a, m, m + cab, a.Width, a.Height);
+                    g.DrawImage(b, 2 * m + a.Width, m + cab, b.Width, b.Height);
+                    bmp.Save(png, ImageFormat.Png);
+                }
+            }
+        }
+
+        // ---- Teclado, barra de titulo y barra de tareas ---------------------------------------------------------------------
+
+        private static void Bombear()
+        {
+            for (int i = 0; i < 5; i++)
+            {
+                Application.DoEvents();
+                System.Threading.Thread.Sleep(20);
+            }
+        }
+
+        private static List<Control> Todos(Control c)
+        {
+            var r = new List<Control>();
+            foreach (Control h in c.Controls)
+            {
+                r.Add(h);
+                r.AddRange(Todos(h));
+            }
+
+            return r;
+        }
+
+        private static void Teclado(List<Estado> estados, string salida)
+        {
+            var programa = estados.First(e => e.Nombre == "FaltaPrograma");
+            var main = estados.First(e => e.Nombre == "Main");
+
+            // Orden de Tab: los controles que se pueden enfocar, en el orden de la ventana.
+            using (var v = Reproducir(programa, 1f, salida))
+            {
+                var orden = new List<string>();
+                Control c = null;
+                for (int i = 0; i < 20; i++)
+                {
+                    c = v.GetNextControl(c, true);
+                    if (c == null) break;
+                    // GetNextControl recorre el orden de Tab entero, contenedores incluidos (como la tecla Tab).
+                    if (c.CanSelect && c.TabStop) orden.Add(c is Button ? "«" + (c.Text.Length > 0 ? c.Text : c.AccessibleName) + "»" + (c.Parent is BarraDeTitulo ? " (dentro de BarraDeTitulo)" : "") : c.GetType().Name);
+                }
+
+                Decir("    Tab (FaltaPrograma): " + string.Join(" -> ", orden.ToArray()));
+                Comprobar(orden.Count == 4 && orden[0] == "«Ver detalles»" && orden[1] == "«Cerrar»" && orden[2] == "«Abrir la página de Microsoft»" && orden[3].StartsWith("«Cerrar» (dentro de BarraDeTitulo", StringComparison.Ordinal),
+                    "Tab llega a los cuatro botones en orden: Ver detalles, Cerrar, la accion y la «✕» de la barra");
+                var x = Todos(v).OfType<BotonLienzo>().First(b => b.Clase == ClaseDeBoton.CerrarVentana);
+                Comprobar(x.Text == "" && x.AccessibleName == "Cerrar" && x.AccessibilityObject.Name == "Cerrar" && x.AccessibilityObject.Role == AccessibleRole.PushButton,
+                    "la «✕» de la barra: boton sin texto, nombre accesible «" + x.AccessibilityObject.Name + "», papel " + x.AccessibilityObject.Role);
+                Comprobar(v.AcceptButton == Todos(v).OfType<BotonLienzo>().First(b => b.Clase == ClaseDeBoton.Primario) && v.CancelButton != null && ((Control)v.CancelButton).Text == "Cerrar",
+                    "Intro = la accion y Esc = «Cerrar» en un estado con boton");
+
+                // Foco visible: el anillo, pintado sin quitarle el foco a nadie (BotonLienzo.FocoDibujado).
+                foreach (var b in new[] { Todos(v).OfType<BotonLienzo>().First(q => q.Clase == ClaseDeBoton.Primario), Todos(v).OfType<BotonLienzo>().First(q => q.Clase == ClaseDeBoton.Secundario), Todos(v).OfType<BotonLienzo>().First(q => q.Clase == ClaseDeBoton.Enlace), x })
+                {
+                    BotonLienzo.FocoDibujado = b;
+                    b.Invalidate();
+                    Capturar(v, Path.Combine(salida, "foco-" + b.Clase + ".png"));
+                }
+
+                BotonLienzo.FocoDibujado = null;
+
+                // Barra de titulo: se arrastra (Windows la toma por barra de titulo) y la «✕» no.
+                var barra = Todos(v).OfType<BarraDeTitulo>().First();
+                var enBarra = v.PointToScreen(new Point(barra.Left + 120, barra.Top + barra.Height / 2));
+                var enCuerpo = v.PointToScreen(new Point(v.Width / 2, v.Height / 2));
+                int htForm = SendMessageW(v.Handle, 0x0084, IntPtr.Zero, Punto(enBarra)).ToInt32();
+                int htBarra = SendMessageW(barra.Handle, 0x0084, IntPtr.Zero, Punto(enBarra)).ToInt32();
+                int htCuerpo = SendMessageW(v.Handle, 0x0084, IntPtr.Zero, Punto(enCuerpo)).ToInt32();
+                Comprobar(htForm == 2 && htBarra == -1 && htCuerpo == 1, "WM_NCHITTEST: la barra le dice a Windows HTTRANSPARENT (" + htBarra + ") y la ventana HTCAPTION (" + htForm + ") en la barra y HTCLIENT (" + htCuerpo + ") en el cuerpo: se mueve arrastrando la barra");
+                int estilo = GetWindowLongW(v.Handle, -16);
+                Comprobar((estilo & 0x00080000) != 0 && (estilo & 0x00020000) != 0 && (estilo & 0x00C00000) != 0x00C00000,
+                    "estilo 0x" + estilo.ToString("X8") + ": con menu de la ventana (Alt+Espacio) y minimizar, sin marco de Windows");
+            }
+
+            // Barra de tareas: con ShowInTaskbar (el doble clic de verdad, sin --fuera-de-pantalla) la ventana no tiene dueno ni es de herramientas.
+            Ventana.ZoomForzado = 1f;
+            using (var v = new Ventana(Opciones.Leer(new string[0]), new Registro(Path.Combine(salida, "arnes-lanzador.log")), @"C:\junto", @"C:\carpeta", false))
+            {
+                v.ArrancarTrabajo = false;
+                IntPtr h = v.Handle;   // se crea la ventana sin ensenarla
+                int ex = GetWindowLongW(h, -20);
+                IntPtr dueno = GetWindow(h, 4);
+                Comprobar(v.ShowInTaskbar && dueno == IntPtr.Zero && (ex & 0x00000080) == 0,
+                    "barra de tareas: ShowInTaskbar, sin dueno (" + dueno + ") y sin WS_EX_TOOLWINDOW (estilo extendido 0x" + ex.ToString("X8") + ")");
+                Comprobar(v.Icon != null && v.Icon.Width > 0, "la ventana lleva el icono del logo (" + (v.Icon == null ? "ninguno" : v.Icon.Width + "x" + v.Icon.Height) + ")");
+            }
+
+            // La «✕» (WM_SYSCOMMAND SC_CLOSE, lo mismo que pulsa probar-lanzador) mientras instala: no cierra y lo dice.
+            using (var v = Reproducir(main, 1f, salida))
+            {
+                bool cerrada = false;
+                v.FormClosed += delegate { cerrada = true; };
+                v.Ocupado(true);
+                PostMessageW(v.Handle, 0x0112, new IntPtr(0xF060), IntPtr.Zero);
+                Bombear();
+                var lista = Hijas(v.Handle).First(q => q.Clase.IndexOf("EDIT", StringComparison.OrdinalIgnoreCase) >= 0).Texto;
+                Comprobar(!cerrada && lista.Contains("(Espera, no la cierres todavía"), "SC_CLOSE mientras instala: la ventana sigue y lo dice en la lista");
+                Capturar(v, Path.Combine(salida, "main-cierre-impedido.png"));
+                // La «✕» de la barra, pulsada (su Click): tampoco cierra.
+                Todos(v).OfType<BotonLienzo>().First(b => b.Clase == ClaseDeBoton.CerrarVentana).PerformClick();
+                Bombear();
+                Comprobar(!cerrada, "la «✕» de la barra mientras instala: tampoco cierra");
+                v.Ocupado(false);
+                // Vista de detalles en Main.
+                Todos(v).OfType<BotonLienzo>().First(b => b.Clase == ClaseDeBoton.Enlace).PerformClick();
+                Bombear();
+                Capturar(v, Path.Combine(salida, "Main-detalles-96.png"));
+                var enlace = Todos(v).OfType<BotonLienzo>().First(b => b.Clase == ClaseDeBoton.Enlace);
+                Comprobar(enlace.Text == "Ver los pasos" && Todos(v).OfType<MarcoDelDetalle>().First().Visible, "«Ver detalles» cambia a la lista entera y el enlace pasa a «Ver los pasos»");
+                PostMessageW(v.Handle, 0x0112, new IntPtr(0xF060), IntPtr.Zero);
+                Bombear();
+                Comprobar(cerrada, "SC_CLOSE sin estar instalando: se cierra");
+            }
+
+            // Alt+F4 (WM_SYSKEYDOWN F4 con la tecla Alt, enviado a la ventana y al boton). Calibracion: lo mismo a un Form normal con
+            // marco de Windows (el lanzador de antes): si ese tampoco se cierra, la simulacion no vale y se dice.
+            using (var normal = new Form())
+            {
+                normal.FormBorderStyle = FormBorderStyle.FixedDialog;
+                normal.StartPosition = FormStartPosition.Manual;
+                normal.Location = new Point(-32000, -32000);
+                normal.ShowInTaskbar = false;
+                var bn = new Button();
+                bn.Text = "x";
+                normal.Controls.Add(bn);
+                bool cerradaNormal = false;
+                normal.FormClosed += delegate { cerradaNormal = true; };
+                normal.Show();
+                AltF4(bn.Handle);
+                Decir("    calibracion: un Form normal con marco " + (cerradaNormal ? "SI" : "NO") + " se cierra con este Alt+F4 simulado");
+            }
+
+            foreach (var objetivo in new[] { "ventana", "boton" })
+            {
+                using (var v = Reproducir(estados.First(e => e.Nombre == "OneDrive"), 1f, salida))
+                {
+                    bool cerrada = false;
+                    v.FormClosed += delegate { cerrada = true; };
+                    IntPtr h = objetivo == "ventana" ? v.Handle : Todos(v).OfType<BotonLienzo>().First(b => b.Clase == ClaseDeBoton.Secundario).Handle;
+                    AltF4(h);
+                    Comprobar(cerrada, "Alt+F4 (a la " + objetivo + "): se cierra");
+                }
+            }
+
+            // Letra enorme (zoom 4,5): el cuerpo se desplaza y es una parada de Tab que baja con Av Pag.
+            using (var v = Reproducir(estados.First(e => e.Nombre == "Fallo"), 4.5f, salida))
+            {
+                var c = v.Controls.OfType<CuerpoDesplazable>().First();
+                int antes = c.AutoScrollPosition.Y;
+                PostMessageW(c.Handle, 0x0100, new IntPtr(0x22), new IntPtr(1));
+                PostMessageW(c.Handle, 0x0101, new IntPtr(0x22), new IntPtr(1 | (1 << 30) | (1 << 31)));
+                Bombear();
+                int despues = c.AutoScrollPosition.Y;
+                Comprobar(c.AutoScroll && c.TabStop && despues < antes, "cuerpo desplazable: parada de Tab y Av Pag lo baja (" + antes + " -> " + despues + ")");
+                Capturar(v, Path.Combine(salida, "grande-Fallo-zoom4.5-avpag.png"));
+                NadaCortado(v, "Fallo a zoom 4,5 tras Av Pag");
+            }
+
+            // Esc: «Cerrar» (CancelButton). Intro sin accion: «Cerrar» (AcceptButton).
+            foreach (var tecla in new[] { 0x1B, 0x0D })
+            {
+                using (var v = Reproducir(estados.First(e => e.Nombre == "Listo"), 1f, salida))
+                {
+                    bool cerrada = false;
+                    v.FormClosed += delegate { cerrada = true; };
+                    var cerrar = Todos(v).OfType<BotonLienzo>().First(b => b.Clase == ClaseDeBoton.Secundario);
+                    PostMessageW(cerrar.Handle, 0x0100, new IntPtr(tecla), new IntPtr(1));
+                    PostMessageW(cerrar.Handle, 0x0101, new IntPtr(tecla), new IntPtr(1 | (1 << 30) | (1 << 31)));
+                    Bombear();
+                    Comprobar(cerrada, (tecla == 0x1B ? "Esc" : "Intro") + " en Listo: se cierra con «Cerrar»");
+                }
+            }
+        }
+
+        /// <summary>Alt pulsada SOLO en el estado de teclado de este hilo (SetKeyboardState no toca el de nadie mas), WM_SYSKEYDOWN y
+        /// WM_SYSKEYUP de F4 con el bit de Alt, y que se procesen.</summary>
+        private static void AltF4(IntPtr h)
+        {
+            var estado = new byte[256];
+            GetKeyboardState(estado);
+            var antes = (byte[])estado.Clone();
+            estado[0x12] = 0x80;
+            estado[0xA4] = 0x80;
+            SetKeyboardState(estado);
+            PostMessageW(h, 0x0104, new IntPtr(0x73), new IntPtr(1 | (0x3E << 16) | (1 << 29)));
+            PostMessageW(h, 0x0105, new IntPtr(0x73), new IntPtr(1 | (0x3E << 16) | (1 << 29) | (1 << 30) | (1 << 31)));
+            Bombear();
+            SetKeyboardState(antes);
+        }
+
+        private static IntPtr Punto(Point p)
+        {
+            return new IntPtr(((p.Y & 0xFFFF) << 16) | (p.X & 0xFFFF));
+        }
+
+        private delegate bool EnumProc(IntPtr hwnd, IntPtr l);
+
+        [DllImport("user32.dll")]
+        private static extern bool EnumChildWindows(IntPtr padre, EnumProc proc, IntPtr l);
+
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        private static extern int GetClassNameW(IntPtr h, StringBuilder s, int max);
+
+        [DllImport("user32.dll")]
+        private static extern bool IsWindowVisible(IntPtr h);
+
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        private static extern IntPtr SendMessageW(IntPtr h, int msg, IntPtr w, StringBuilder l);
+
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        private static extern IntPtr SendMessageW(IntPtr h, int msg, IntPtr w, IntPtr l);
+
+        [DllImport("user32.dll")]
+        private static extern bool PostMessageW(IntPtr h, int msg, IntPtr w, IntPtr l);
+
+        [DllImport("user32.dll")]
+        private static extern int GetWindowLongW(IntPtr h, int i);
+
+        [DllImport("user32.dll")]
+        private static extern IntPtr GetWindow(IntPtr h, int cmd);
+
+        [DllImport("user32.dll")]
+        private static extern bool GetKeyboardState(byte[] estado);
+
+        [DllImport("user32.dll")]
+        private static extern bool SetKeyboardState(byte[] estado);
+    }
+}
