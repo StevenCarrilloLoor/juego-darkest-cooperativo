@@ -425,6 +425,13 @@ namespace DDCoop.Lanzador.Arnes
             // [29-nov-2026] Y el estado (el icono) de cada paso y el resumen del Listo salen de los «# resultado» del registro.
             string pasos = ProblemaDeLosPasos(v, e.Lineas, false);
             Comprobar(pasos == null, et + ": el icono de cada paso y el resumen salen de lo que dijo el trabajo" + (pasos == null ? "" : ": " + pasos));
+            // [29-nov-2026, ronda 4] En Listo, cual no se pudo comprobar y por que, entero (leve 2 de la ronda 3 del revisor).
+            var porQue = LoQueSeVe.PorQueEsperado(e.Lineas);
+            if (porQue.Count > 0)
+            {
+                string falta = LoQueSeVe.ProblemaDelPorQue(Hijas(v.Handle).Where(h => h.Visible).Select(h => new Visto { Clase = h.Clase, Texto = h.Texto }).ToList(), e.Lineas);
+                Comprobar(falta == null, et + ": en Listo se ve cual no se pudo comprobar y por que (" + porQue.Count + " linea(s) del registro)" + (falta == null ? "" : ": " + falta));
+            }
         }
 
         /// <summary>[29-nov-2026] LoQueSeVe.ProblemaDeLosPasos con el nombre accesible de cada hija visible (el mismo que lee MSAA desde fuera).</summary>
@@ -795,6 +802,7 @@ namespace DDCoop.Lanzador.Arnes
                         if (e.Nombre == "NoLoSe-listo")
                             Comprobar(resumen != null && resumen.Visible && resumen.Text == "4 de 5 pasos comprobados; 1 sin poder comprobarlo" && resumen.EstadoDeLaMarca == EstadoDelPaso.NoSeSabe,
                                 et + ": el Listo NO dice «Los 5 pasos están bien»: «" + (resumen == null ? "" : resumen.Text) + "», con la marca de «no se sabe» (" + (resumen == null ? "" : resumen.EstadoDeLaMarca.ToString()) + ")");
+                        if (e.Nombre == "NoLoSe-listo") PorQueEntero(v, e, et);
                     }
                 }
             }
@@ -866,6 +874,36 @@ namespace DDCoop.Lanzador.Arnes
                     }
                 }
             }
+        }
+
+        /// <summary>[29-nov-2026, ronda 4] Leve 2 de la ronda 3 del revisor: en Listo, «4 de 5 pasos comprobados; 1 sin poder comprobarlo» no
+        /// decia cual ni por que. Debajo del resumen tiene que verse, ENTERA (sus letras todas, sin «…», a la vista en el cuerpo y en el alto
+        /// que mide), la linea del trabajo que lo dice («Lo que no he podido comprobar: …», del registro tal cual).</summary>
+        private static void PorQueEntero(Ventana v, Estado e, string et)
+        {
+            string linea = LoQueSeVe.PorQueEsperado(e.Lineas).FirstOrDefault() ?? "";
+            var c = linea.Length == 0 ? null : Todos(v).OfType<TextoSuelto>().FirstOrDefault(x => x.Visible && x.Text == linea);
+            bool entera = false;
+            string como = "no se ve";
+            if (c != null)
+            {
+                var cuerpo = Todos(v).OfType<CuerpoDesplazable>().First();
+                if (cuerpo.AutoScroll)
+                {
+                    cuerpo.ScrollControlIntoView(c);   // con la letra enorme: lo que haria la persona con la rueda
+                    Bombear();
+                }
+
+                var partes = Texto.Lineas(c.Text, c.Fuente, c.ClientSize.Width);
+                int alto = c.Medir(c.Width).Height;
+                Func<string, string> sinEspacios = delegate(string s) { return new string(s.Where(ch => !char.IsWhiteSpace(ch)).ToArray()); };
+                bool aLaVista = ALaVistaEnElCuerpo(c, cuerpo);
+                entera = aLaVista && sinEspacios(string.Concat(partes.ToArray())) == sinEspacios(c.Text) && !partes.Any(p => p.EndsWith("…", StringComparison.Ordinal)) && alto <= c.Height;
+                como = partes.Count + " lineas de " + c.Width + " px, alto " + alto + " de " + c.Height + ", a la vista=" + aLaVista;
+            }
+
+            Comprobar(linea.StartsWith("Lo que no he podido comprobar: ", StringComparison.Ordinal) && entera,
+                et + ": debajo del resumen, ENTERA y sin «…», cual no se pudo comprobar y por que («" + linea + "»): " + como);
         }
 
         /// <summary>[29-nov-2026, ronda 4] Seccion 10. Leve 1 de la ronda 3 del revisor (su caso E): a zoom 4,5 en OneDrive, abrir y cerrar

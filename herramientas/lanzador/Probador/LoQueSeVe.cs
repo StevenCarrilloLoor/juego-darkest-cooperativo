@@ -308,5 +308,33 @@ namespace DDCoop.Lanzador.Probador
             if (listo && !string.IsNullOrEmpty(resumen) && !vistos.Any(v => v.Texto == resumen)) return "en Listo no se ve «" + resumen + "»";
             return null;
         }
+
+        // ---- [29-nov-2026, ronda 4] En Listo, cual no se pudo comprobar y por que (leve 2 de la ronda 3 del revisor) ----------------
+
+        /// <summary>Lo que el Listo tiene que ensenar ENTERO, ademas de su resumen («4 de 5 pasos comprobados; 1 sin poder comprobarlo» no
+        /// dice cual ni por que): la ultima linea con texto de cada paso que, segun el registro, no se pudo comprobar (su «# resultado» es
+        /// «no-se-sabe», o acabo sin resultado), en orden; menos la del ultimo paso, que ya es la linea del Listo. Son lineas «paso:» del
+        /// registro tal cual (p. ej. «Lo que no he podido comprobar: que el paquete sea el que preparó Steven (…)»). Vacia si el registro no
+        /// acaba en Listo (cierre=solo).</summary>
+        public static List<string> PorQueEsperado(IList<string> registro)
+        {
+            var r = new List<string>();
+            string fin = registro.FirstOrDefault(l => l.StartsWith("# fin ", StringComparison.Ordinal));
+            if (fin == null || !fin.EndsWith(" cierre=solo", StringComparison.Ordinal)) return r;
+            var filas = Pasos(registro.Where(l => l.StartsWith("paso: ", StringComparison.Ordinal)).Select(l => l.Substring(6)));
+            var esperado = Esperado(registro, filas);
+            for (int k = 0; k < filas.Count - 1; k++)
+                if (esperado[k] == "sin poder comprobarlo" && filas[k][1].Length > 0) r.Add(filas[k][1]);
+            return r;
+        }
+
+        /// <summary>null si cada linea de <see cref="PorQueEsperado"/> se ve, entera y tal cual, en un control visible; si no, cual falta.</summary>
+        public static string ProblemaDelPorQue(IEnumerable<Visto> visibles, IList<string> registro)
+        {
+            var vistos = visibles.Where(v => !string.IsNullOrEmpty(v.Texto)).ToList();
+            foreach (var t in PorQueEsperado(registro))
+                if (!vistos.Any(v => v.Texto == t)) return "en Listo no se ve, entero, lo que no se pudo comprobar: «" + Corto(t) + "»";
+            return null;
+        }
     }
 }

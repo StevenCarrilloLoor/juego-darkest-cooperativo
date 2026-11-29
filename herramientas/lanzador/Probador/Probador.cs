@@ -787,6 +787,9 @@ namespace DDCoop.Lanzador.Probador
             ComprobarResultados("(d2)", r, "1=comprobado, 2=comprobado, 3=comprobado, 4=no-se-sabe, 5=comprobado");
             string resumen = LoQueSeVe.ResumenEsperado(r, PasosDelTrabajo);
             _i.Comprobar(resumen == "4 de " + PasosDelTrabajo + " pasos comprobados; 1 sin poder comprobarlo", "(d2) el Listo tiene que decir «" + resumen + "» y no «Los " + PasosDelTrabajo + " pasos están bien»");
+            // [29-nov-2026, ronda 4] Leve 2 de la ronda 3 del revisor: y, debajo, cual y por que (la linea del trabajo, entera).
+            var porQue = LoQueSeVe.PorQueEsperado(r);
+            _i.Comprobar(porQue.Count == 1 && porQue[0] == ultima4, "(d2) el Listo tiene que ensenar ademas, entera, la linea de lo que no se pudo comprobar: «" + string.Join(" | ", porQue.ToArray()) + "»");
             CerrarLaApp("(d2)", r, appEsperada);
         }
 
@@ -1048,6 +1051,13 @@ namespace DDCoop.Lanzador.Probador
             _i.Comprobar(problema == null, et + " lo que se ve sin «Ver detalles» (" + vistos.Count(x => x.Texto.Length > 0) + " textos visibles) sale de su registro" +
                                            (problema == null ? "" : ": " + problema));
             CompararLosPasos(et, hijas, r, aMitad);
+            // [29-nov-2026, ronda 4] En Listo, ademas del resumen, cual no se pudo comprobar y por que (leve 2 de la ronda 3 del revisor).
+            var porQue = LoQueSeVe.PorQueEsperado(r);
+            if (!aMitad && porQue.Count > 0)
+            {
+                string falta = LoQueSeVe.ProblemaDelPorQue(vistos, r);
+                _i.Comprobar(falta == null, et + " en Listo se ve, entera, la linea de lo que no se pudo comprobar («" + porQue[0] + "»)" + (falta == null ? "" : ": " + falta));
+            }
         }
 
         /// <summary>[29-nov-2026] Leves 5 y 6 de las rondas 1 y 2 del revisor: el estado (el icono) de cada paso de la tarjeta sale de lo que

@@ -207,6 +207,24 @@ namespace DDCoop.Lanzador.Probador
             i.Comprobar(VistaDePasos.Resumen(VistaDePasos.Filas(cinco.Take(cinco.Count - 2).ToList(), cuatro, true, Tono.Bien), 5) == "4 de 5 pasos comprobados" && VistaDePasos.Resumen(new List<FilaDePaso>(), 5) == "",
                 "con cuatro pasos comprobados de cinco, el numero real; sin pasos, nada");
 
+            // [29-nov-2026, ronda 4] Leve 2 de la ronda 3 del revisor: debajo del resumen, CUAL no se pudo comprobar y POR QUE: la ultima
+            // linea de ese paso tal cual la dijo el trabajo (la de (d2), sin su .sha256); nunca la del ultimo paso (ya es la del Listo).
+            const string sinSuSha = "Lo que no he podido comprobar: que el paquete sea el que preparó Steven (junto a él no estaba su «DDCoop-para-amigos-20261130.zip.sha256»).";
+            var conLinea = PrimeraVez();
+            conLinea.AddRange(new[] { "   Instalado. La próxima vez, «Cooperativo Darkest Dungeon» del escritorio va directo a la App.", "   " + sinSuSha, "", "5. Abriendo la App del cooperativo…", "   Abierta. Esta ventana se cierra sola." });
+            var porQueD2 = VistaDePasos.PorQueDelListo(VistaDePasos.Filas(conLinea, sinSha, true, Tono.Bien));
+            i.Comprobar(porQueD2.Count == 1 && porQueD2[0] == sinSuSha, "(d2) debajo del resumen, la linea del trabajo que dice cual y por que, entera: «" + string.Join(" | ", porQueD2.ToArray()) + "»");
+            var porQueDos = VistaDePasos.PorQueDelListo(VistaDePasos.Filas(steam.Concat(new[] { "   " + sinSuSha, "", "5. Abriendo la App del cooperativo…", "   Abierta." }).ToList(), dos, true, Tono.Bien));
+            i.Comprobar(porQueDos.Count == 2 && porQueDos[0].EndsWith("(Steam no dice si está entero: lo comprueba el instalador).", StringComparison.Ordinal) && porQueDos[1] == sinSuSha,
+                "dos sin comprobar (el 3 y el 4): las dos lineas, en orden: «" + string.Join(" | ", porQueDos.ToArray()) + "»");
+            i.Comprobar(VistaDePasos.PorQueDelListo(bien5).Count == 0 && VistaDePasos.PorQueDelListo(VistaDePasos.Filas(cinco, lenta, true, Tono.Normal)).Count == 0 &&
+                        VistaDePasos.PorQueDelListo(new List<FilaDePaso>()).Count == 0 && VistaDePasos.PorQueDelListo(null).Count == 0,
+                "con los cinco comprobados, o si el que no se sabe es el ultimo (la App que tarda: su linea ya es la del Listo), o sin pasos: nada mas");
+            var sinResultado2 = new Dictionary<int, ResultadoDelPaso>(todos);
+            sinResultado2.Remove(2);
+            var porQue2 = VistaDePasos.PorQueDelListo(VistaDePasos.Filas(cinco, sinResultado2, true, Tono.Bien));
+            i.Comprobar(porQue2.Count == 1 && porQue2[0] == "Bien: instalado (versión 9.0.23).", "un paso acabado sin resultado del trabajo tambien se dice: «" + string.Join(" | ", porQue2.ToArray()) + "»");
+
             // La comprobacion de las pruebas (LoQueSeVe, la que usan la e2e y el arnes) ve lo que tiene que ver. Registro de pega.
             var reg = new List<string> { "# inicio pid=1", "paso: 1. Uno", "paso:    bien", "# resultado paso=1 comprobado", "paso: 2. Dos", "paso:    no lo sé", "# resultado paso=2 no-se-sabe", "paso: 3. Tres", "paso:    algo" };
             string tarjeta = "1. Uno\r\nbien\r\n2. Dos\r\nno lo sé\r\n3. Tres\r\nalgo";
@@ -229,6 +247,18 @@ namespace DDCoop.Lanzador.Probador
             i.Comprobar(LoQueSeVe.ProblemaDeLosPasos(listoQueDice("Los 5 pasos están bien"), regListo, false, 5) != null && LoQueSeVe.Problema(listoQueDice("3 de 5 pasos comprobados"), regListo, false, 5) != null &&
                         LoQueSeVe.ProblemaDeLosPasos(new List<Visto> { new Visto { Clase = "x", Texto = "Abierta." } }, regListo, false, 5) != null,
                 "LoQueSeVe: «Los 5 pasos están bien» con un paso sin comprobar, otra cifra, o el Listo sin resumen, no valen");
+
+            // [29-nov-2026, ronda 4] Leve 2 de la ronda 3 del revisor: en Listo, ademas del resumen, cual no se pudo comprobar y por que
+            // (la ultima linea de ese paso, del registro tal cual). La comprobacion que usan la e2e y el arnes (LoQueSeVe.PorQueEsperado).
+            var porQue = LoQueSeVe.PorQueEsperado(regListo);
+            var sinResultado1 = LoQueSeVe.PorQueEsperado(regListo.Where(l => l != "# resultado paso=1 comprobado").ToList());
+            i.Comprobar(porQue.Count == 1 && porQue[0] == "no lo sé" && sinResultado1.Count == 2 && sinResultado1[0] == "bien" &&
+                        LoQueSeVe.PorQueEsperado(regListo.Where(l => !l.StartsWith("# fin ", StringComparison.Ordinal)).ToList()).Count == 0 &&
+                        LoQueSeVe.PorQueEsperado(regListo.Select(l => l.Replace("no-se-sabe", "comprobado")).ToList()).Count == 0,
+                "LoQueSeVe: en Listo hay que ensenar la ultima linea del paso que no se pudo comprobar («" + string.Join(" | ", porQue.ToArray()) + "»; tambien la de uno acabado sin resultado); sin Listo, o con todos comprobados, nada");
+            i.Comprobar(LoQueSeVe.ProblemaDelPorQue(listoQueDice("no lo sé"), regListo) == null && LoQueSeVe.ProblemaDelPorQue(listoQueDice("4 de 5 pasos comprobados; 1 sin poder comprobarlo"), regListo) != null &&
+                        LoQueSeVe.ProblemaDelPorQue(listoQueDice("no lo s…"), regListo) != null,
+                "LoQueSeVe: el Listo con esa linea entera vale; sin ella, o recortada, no");
 
             // Cada estado se dice con sus palabras (Narrador y pruebas), todas distintas.
             var palabras = Enum.GetValues(typeof(EstadoDelPaso)).Cast<EstadoDelPaso>().Select(e => VistaDePasos.Llano(e)).ToList();

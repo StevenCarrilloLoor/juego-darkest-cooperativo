@@ -271,6 +271,20 @@ namespace DDCoop.Lanzador
             return hechos + " de " + total + " pasos comprobados" + (noSe == 0 ? "" : "; " + noSe + (noSe == 1 ? " sin poder comprobarlo" : " sin poder comprobarlos"));
         }
 
+        /// <summary>[29-nov-2026, ronda 4] Lo que el Listo ensena debajo de <see cref="Resumen"/> para decir CUAL no se pudo comprobar y POR
+        /// QUE (leve 2 de la ronda 3 del revisor: «4 de 5 pasos comprobados; 1 sin poder comprobarlo» no lo decia y la ventana se cierra
+        /// sola): la ultima linea de cada paso que «no se sabe», tal cual la dijo el trabajo (p. ej. «Lo que no he podido comprobar: que el
+        /// paquete sea el que preparó Steven (…)»), en orden; menos la del ultimo paso, que ya es <see cref="TextoDelListo"/>. Sin
+        /// texto propio: solo lineas del registro.</summary>
+        public static List<string> PorQueDelListo(IList<FilaDePaso> filas)
+        {
+            var r = new List<string>();
+            if (filas == null) return r;
+            for (int k = 0; k < filas.Count - 1; k++)
+                if (NoSeSabe(filas[k].Estado) && filas[k].Ultima.Length > 0) r.Add(filas[k].Ultima);
+            return r;
+        }
+
         /// <summary>El icono delante de <see cref="Resumen"/>: ✓ si estan todos bien; si no, el de «no se sabe».</summary>
         public static EstadoDelPaso MarcaDelResumen(IList<FilaDePaso> filas, int total)
         {

@@ -32,7 +32,9 @@ $lista = @(
     @{ N = 'V18 la linea de lo que no se sabe se recorta'; A = 'return NoSeSabe(e) ? int.MaxValue : 1;'; B = 'return 1;' },
     @{ N = 'V19 el resumen cuenta lo que no se sabe como comprobado'; A = 'if (f.Estado == EstadoDelPaso.Hecho) hechos++;'; B = 'if (f.Estado == EstadoDelPaso.Hecho || NoSeSabe(f.Estado)) hechos++;' },
     @{ N = 'V20 cualquier clave se lee como fallo'; A = 'if (Clave(r) == m.Groups[2].Value) resultado = r;'; B = 'if (false) resultado = r;' },
-    @{ N = 'V21 el resultado del ultimo paso no manda'; A = 'if (resultados.TryGetValue(filas[k].Numero, out r)) filas[k].Estado = EstadoDe(r);'; B = 'if (k < filas.Count - 1 && resultados.TryGetValue(filas[k].Numero, out r)) filas[k].Estado = EstadoDe(r);' }
+    @{ N = 'V21 el resultado del ultimo paso no manda'; A = 'if (resultados.TryGetValue(filas[k].Numero, out r)) filas[k].Estado = EstadoDe(r);'; B = 'if (k < filas.Count - 1 && resultados.TryGetValue(filas[k].Numero, out r)) filas[k].Estado = EstadoDe(r);' },
+    # [29-nov-2026, ronda 4] Lo que encontro el revisor en su ronda 3.
+    @{ N = 'V22 el Listo no dice cual no se pudo comprobar (leve 2)'; A = 'if (NoSeSabe(filas[k].Estado) && filas[k].Ultima.Length > 0) r.Add(filas[k].Ultima);'; B = 'if (false) r.Add(filas[k].Ultima);' }
 )
 $muertos = 0
 $k = 0
@@ -63,7 +65,9 @@ $ventana = @(
     @{ N = 'W6 el icono de simulado es el de en curso'; F = 'Lienzo.cs'; A = 'float k = r.Width / 20f;'; B = 'float k = r.Width / 20f; if (estado == EstadoDelPaso.Simulado) estado = EstadoDelPaso.EnCurso;' },
     @{ N = 'W7 el resumen del Listo sale del orden'; F = 'Ventana.cs'; A = '_resumenListo.Text = listo ? VistaDePasos.Resumen(filas, Trabajo.Pasos) : "";'; B = '_resumenListo.Text = listo ? VistaDePasos.Resumen(VistaDePasos.Filas(_lineas, _terminado, _tono), Trabajo.Pasos) : "";' },
     @{ N = 'W8 la marca del resumen siempre es la de hecho'; F = 'Ventana.cs'; A = '_resumenListo.EstadoDeLaMarca = VistaDePasos.MarcaDelResumen(filas, Trabajo.Pasos);'; B = '_resumenListo.EstadoDeLaMarca = EstadoDelPaso.Hecho;' },
-    @{ N = 'W9 el nombre accesible no dice el estado del icono'; F = 'Controles.cs'; A = '.Append(VistaDePasos.Llano(f.Estado))'; B = '.Append(VistaDePasos.Llano(EstadoDelPaso.Hecho))' }
+    @{ N = 'W9 el nombre accesible no dice el estado del icono'; F = 'Controles.cs'; A = '.Append(VistaDePasos.Llano(f.Estado))'; B = '.Append(VistaDePasos.Llano(EstadoDelPaso.Hecho))' },
+    # [29-nov-2026, ronda 4]
+    @{ N = 'W10 el Listo no ensena cual no se pudo comprobar (leve 2)'; F = 'Ventana.cs'; A = '_porQueListo[k].Visible = _porQueListo[k].Text.Length > 0;'; B = '_porQueListo[k].Visible = false;' }
 )
 if ($Log -eq '' -or $LogRoto -eq '' -or -not (Test-Path -LiteralPath $Log) -or -not (Test-Path -LiteralPath $LogRoto)) {
     Write-Host "mutantes de la ventana: NO se corrieron (faltan -Log y -LogRoto, los registros de probar-lanzador)"

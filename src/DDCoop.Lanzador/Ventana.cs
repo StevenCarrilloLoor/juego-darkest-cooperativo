@@ -70,6 +70,7 @@ namespace DDCoop.Lanzador
         private readonly MarcoDelDetalle _detalle;
         private readonly TextoSuelto _textoListo;
         private readonly TextoSuelto _resumenListo;
+        private readonly TextoSuelto[] _porQueListo = new TextoSuelto[Trabajo.Pasos - 1];   // [ronda 4] cual no se pudo comprobar y por que (Listo)
         private readonly TextoSuelto _progreso;
         private readonly TextoSuelto _avisoDeCierre;
         private readonly BotonLienzo _enlace;
@@ -161,12 +162,23 @@ namespace DDCoop.Lanzador
             _resumenListo = new TextoSuelto();
             _resumenListo.ConMarca = true;
             _resumenListo.Visible = false;
+            // [29-nov-2026, ronda 4] Debajo del resumen del Listo, la ultima linea (entera, del registro) de cada paso que no se pudo comprobar.
+            for (int k = 0; k < _porQueListo.Length; k++)
+            {
+                var t = new TextoSuelto();
+                t.Alineacion = HorizontalAlignment.Center;
+                t.Interlineado = 1.4f;
+                t.Visible = false;
+                _porQueListo[k] = t;
+            }
+
             _avisoDeCierre = new TextoSuelto();
             _avisoDeCierre.ConCaja = true;
             _avisoDeCierre.ColorDe = delegate(Paleta p) { return p.Texto; };
             _avisoDeCierre.Interlineado = 1.45f;
             _avisoDeCierre.Visible = false;
             _cuerpo.Controls.AddRange(new Control[] { _emblema, _titular, _indicacion, _avisoDeCierre, _tarjeta, _detalle, _textoListo, _resumenListo });
+            _cuerpo.Controls.AddRange(_porQueListo);
 
             _enlace = new BotonLienzo(ClaseDeBoton.Enlace);
             _enlace.Text = "Ver detalles";
@@ -264,7 +276,9 @@ namespace DDCoop.Lanzador
 
         private IEnumerable<IPieza> Piezas()
         {
-            return new IPieza[] { _barra, _emblema, _titular, _indicacion, _avisoDeCierre, _tarjeta, _detalle, _textoListo, _resumenListo, _enlace, _progreso, _cerrar, _accion };
+            var piezas = new List<IPieza> { _barra, _emblema, _titular, _indicacion, _avisoDeCierre, _tarjeta, _detalle, _textoListo, _resumenListo, _enlace, _progreso, _cerrar, _accion };
+            piezas.AddRange(_porQueListo);
+            return piezas;
         }
 
         private void AplicarPaleta(bool rehacer)
@@ -276,6 +290,7 @@ namespace DDCoop.Lanzador
             _cuerpo.Grosor = Math.Max(2f, 2f * _zoom);
             _textoListo.Fuente = _letras.Listo;
             _resumenListo.Fuente = _letras.Tenue;
+            foreach (var t in _porQueListo) t.Fuente = _letras.Tenue;
             _progreso.Fuente = _letras.Tenue;
             _avisoDeCierre.Fuente = _letras.Cuerpo;
             foreach (var p in Piezas()) p.Aplicar(_paleta, _letras);
@@ -535,6 +550,13 @@ namespace DDCoop.Lanzador
             // [29-nov-2026] «Los 5 pasos están bien» solo si el trabajo dijo «comprobado» de los cinco; si no, la frase con el numero real.
             _resumenListo.Text = listo ? VistaDePasos.Resumen(filas, Trabajo.Pasos) : "";
             _resumenListo.EstadoDeLaMarca = VistaDePasos.MarcaDelResumen(filas, Trabajo.Pasos);
+            // [29-nov-2026, ronda 4] Y debajo, cual no se pudo comprobar y por que: la linea del trabajo de cada uno, entera.
+            var porQue = listo ? VistaDePasos.PorQueDelListo(filas) : new List<string>();
+            for (int k = 0; k < _porQueListo.Length; k++)
+            {
+                _porQueListo[k].Text = k < porQue.Count ? porQue[k] : "";
+                _porQueListo[k].Visible = _porQueListo[k].Text.Length > 0;
+            }
 
             bool conTarjeta = _aspecto == Aspecto.Trabajando || _aspecto == Aspecto.Informe;
             _indicacion.Visible = _indicacion.Text.Length > 0 && !_verDetalles;
@@ -752,7 +774,15 @@ namespace DDCoop.Lanzador
                 int hTexto = _textoListo.Visible ? _textoListo.Medir(anchoTexto).Height : 0;
                 var sr = _resumenListo.Visible ? _resumenListo.Medir(ancho) : Size.Empty;
                 int hi = _indicacion.Visible ? _indicacion.Medir(ancho) : 0;
-                int total = logo + l.Px(18) + ht + (hTexto > 0 ? l.Px(18) + hTexto : 0) + (hi > 0 ? l.Px(18) + hi : 0) + (sr.Height > 0 ? l.Px(18) + sr.Height : 0);
+                var hPorQue = new int[_porQueListo.Length];   // [ronda 4] cual no se pudo comprobar y por que, debajo del resumen
+                int totalPorQue = 0;
+                for (int k = 0; k < _porQueListo.Length; k++)
+                {
+                    hPorQue[k] = _porQueListo[k].Visible ? _porQueListo[k].Medir(anchoTexto).Height : 0;
+                    if (hPorQue[k] > 0) totalPorQue += l.Px(8) + hPorQue[k];
+                }
+
+                int total = logo + l.Px(18) + ht + (hTexto > 0 ? l.Px(18) + hTexto : 0) + (hi > 0 ? l.Px(18) + hi : 0) + (sr.Height > 0 ? l.Px(18) + sr.Height : 0) + totalPorQue;
                 int ya = Math.Max(l.Px(16), (alto - total) / 2);
                 _emblema.Bounds = new Rectangle(x + (ancho - logo) / 2, ya + dy, logo, logo);
                 ya += logo + l.Px(18);
@@ -777,6 +807,14 @@ namespace DDCoop.Lanzador
                     ya += l.Px(18);
                     _resumenListo.Bounds = new Rectangle(x + (ancho - sr.Width) / 2, ya + dy, sr.Width + 1, sr.Height + 1);
                     ya += sr.Height;
+                }
+
+                for (int k = 0; k < _porQueListo.Length; k++)
+                {
+                    if (hPorQue[k] == 0) continue;
+                    ya += l.Px(8);
+                    _porQueListo[k].Bounds = new Rectangle(x + (ancho - anchoTexto) / 2, ya + dy, anchoTexto, hPorQue[k] + 1);
+                    ya += hPorQue[k];
                 }
 
                 GC.KeepAlive(st);
