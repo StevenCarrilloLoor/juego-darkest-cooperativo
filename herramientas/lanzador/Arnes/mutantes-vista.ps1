@@ -30,7 +30,7 @@ foreach ($m in $lista) {
     [IO.File]::WriteAllText($cs, $original.Replace($m.A, $m.B), (New-Object Text.UTF8Encoding($true)))
     $exe = Join-Path $Salida "probador-V$k.exe"
     $a = @('/nologo', '/target:exe', '/codepage:65001', '/utf8output', ('/out:' + $exe), '/r:System.dll', '/r:System.Core.dll', '/r:System.Drawing.dll', '/r:System.IO.Compression.dll', '/r:System.IO.Compression.FileSystem.dll')
-    $o = @(& $csc @a (Join-Path $p 'Probador.cs') (Join-Path $p 'PruebasDeLogica.cs') (Join-Path $p 'PruebasDeLaVentana.cs') (Join-Path $Repo 'src\DDCoop.Lanzador\Logica.cs') $cs 2>&1)
+    $o = @(& $csc @a (Join-Path $p 'Probador.cs') (Join-Path $p 'PruebasDeLogica.cs') (Join-Path $p 'PruebasDeLaVentana.cs') (Join-Path $p 'LoQueSeVe.cs') (Join-Path $Repo 'src\DDCoop.Lanzador\Logica.cs') $cs 2>&1)
     if ($LASTEXITCODE -ne 0) { Write-Host "[FALLO] $($m.N): no compila"; $o | Select-Object -First 3 | ForEach-Object { Write-Host "   $_" }; continue }
     $s = @(& $exe logica 2>&1 | ForEach-Object { "$_" })
     $caz = @($s | Where-Object { $_ -match '\[FALLO\]' })

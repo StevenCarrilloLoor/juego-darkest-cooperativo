@@ -105,7 +105,9 @@ Decir "[0] Carpeta de la prueba (fuera de TRABAJOS GENERATIVOS): $Carpeta"
 $logica = Join-Path $proyecto 'src\DDCoop.Lanzador\Logica.cs'
 $fuentesProbador = @((Join-Path $aqui 'Probador\Probador.cs'), (Join-Path $aqui 'Probador\PruebasDeLogica.cs'),
     # [28-nov-2026] lo que ensena la ventana del lienzo (src\DDCoop.Lanzador\VistaDePasos.cs) y sus pruebas
-    (Join-Path $aqui 'Probador\PruebasDeLaVentana.cs'), (Join-Path $proyecto 'src\DDCoop.Lanzador\VistaDePasos.cs'))
+    (Join-Path $aqui 'Probador\PruebasDeLaVentana.cs'), (Join-Path $proyecto 'src\DDCoop.Lanzador\VistaDePasos.cs'),
+    # [29-nov-2026] lo que se VE sin abrir «Ver detalles» = lo que dice el registro (defecto 4 del revisor en contexto limpio)
+    (Join-Path $aqui 'Probador\LoQueSeVe.cs'))
 function Compilar-Probador([string]$salidaExe, [string]$logicaCs) {
     $a = @('/nologo', '/target:exe', '/platform:anycpu', '/codepage:65001', '/utf8output', '/warn:4', ('/out:' + $salidaExe),
         '/r:System.dll', '/r:System.Core.dll', '/r:System.Drawing.dll', '/r:System.IO.Compression.dll', '/r:System.IO.Compression.FileSystem.dll')

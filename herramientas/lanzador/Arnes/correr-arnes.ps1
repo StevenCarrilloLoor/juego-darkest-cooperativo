@@ -20,6 +20,8 @@ $bin = Join-Path $aqui 'bin'
 New-Item -ItemType Directory -Force -Path $bin | Out-Null
 $exe = Join-Path $bin 'arnes.exe'
 $fuentes = @(Get-ChildItem -LiteralPath (Join-Path $Repo 'src\DDCoop.Lanzador') -Filter '*.cs' | ForEach-Object { $_.FullName }) + @(Join-Path $aqui 'Arnes.cs')
+# [29-nov-2026] lo que se ve = lo que dice el registro: la misma comprobacion que usa probar-lanzador con el .exe de verdad
+$fuentes += @(Join-Path (Split-Path -Parent $aqui) 'Probador\LoQueSeVe.cs')
 $logo = Join-Path $Repo 'recursos\logo.ico'
 $a = @('/nologo', '/target:exe', '/platform:anycpu', '/codepage:65001', '/utf8output', '/warn:4', '/main:DDCoop.Lanzador.Arnes.Principal', ('/out:' + $exe),
     '/r:System.dll', '/r:System.Core.dll', '/r:System.Drawing.dll', '/r:System.Windows.Forms.dll', '/r:System.IO.Compression.dll', '/r:System.IO.Compression.FileSystem.dll',

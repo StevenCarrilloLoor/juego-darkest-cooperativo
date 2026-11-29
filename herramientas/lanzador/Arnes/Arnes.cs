@@ -4,6 +4,9 @@
 // (titular, paso, indicacion, boton, # ocupado, # fin). Ventana fuera de la pantalla y sin coger el foco; PNG con Control.DrawToBitmap.
 // Ademas: el contrato con las pruebas (lo mismo que CompararVentana del probador, por WM_GETTEXT), que nada se corte, el orden de Tab,
 // la barra de titulo (WM_NCHITTEST), la «✕»/SC_CLOSE, Alt+F4, Esc e Intro, y los estilos de la ventana para la barra de tareas.
+// [29-nov-2026] Y lo que encontro el revisor en contexto limpio: lo que se VE sin abrir «Ver detalles» sale del registro
+// (Probador\LoQueSeVe.cs, el mismo que usa probar-lanzador), minimizar y restaurar, el aviso de «no la cierres» y «Ver detalles»
+// abierto cuando acaba en fallo o aviso (seccion 6), y la barra de avance con Contraste alto (seccion 4).
 // Uso: arnes.exe <registro.log> <registro-paquete-roto.log> <carpeta lienzo png> <salida>
 using System;
 using System.Collections.Generic;
@@ -15,6 +18,7 @@ using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Windows.Forms;
+using DDCoop.Lanzador.Probador;
 
 namespace DDCoop.Lanzador.Arnes
 {
@@ -81,6 +85,7 @@ namespace DDCoop.Lanzador.Arnes
                     {
                         Capturar(v, png);
                         Contrato(e, v, e.Nombre + " a " + ppp + " ppp");
+                        SeVe(e, v, e.Nombre + " a " + ppp + " ppp");
                         NadaCortado(v, e.Nombre + " a " + ppp + " ppp");
                         Decir("    " + e.Nombre + ": ventana " + v.Width + "x" + v.Height + " -> " + png);
                     }
@@ -102,6 +107,7 @@ namespace DDCoop.Lanzador.Arnes
                     {
                         Capturar(v, png);
                         Contrato(e, v, e.Nombre + " a zoom " + z.ToString("0.###", CultureInfo.InvariantCulture));
+                        SeVe(e, v, e.Nombre + " a zoom " + z.ToString("0.###", CultureInfo.InvariantCulture));
                         NadaCortado(v, e.Nombre + " a zoom " + z.ToString("0.###", CultureInfo.InvariantCulture));
                         var cuerpo = v.Controls.OfType<Panel>().First();
                         Decir("    " + e.Nombre + " zoom " + z.ToString("0.###", CultureInfo.InvariantCulture) + ": ventana " + v.Width + "x" + v.Height + ", cuerpo desplazable=" + cuerpo.AutoScroll + " -> " + Path.GetFileName(png));
@@ -122,6 +128,7 @@ namespace DDCoop.Lanzador.Arnes
                 {
                     Capturar(v, png);
                     Contrato(e, v, e.Nombre);
+                    SeVe(e, v, e.Nombre);
                     NadaCortado(v, e.Nombre);
                 }
             }
@@ -133,7 +140,17 @@ namespace DDCoop.Lanzador.Arnes
             foreach (var e in estados)
                 using (var v = Reproducir(e, 1f, salida))
                     Capturar(v, Path.Combine(salida, "contraste-" + e.Nombre + ".png"));
+            // [29-nov-2026] Defecto 7 del revisor: con Contraste alto la pista y el trozo eran los dos WindowText (una barra llena y
+            // quieta, como «terminado»). Se miran los pixeles de la barra en la captura: tiene que haber trozo Y pista, de colores distintos.
+            using (var v = Reproducir(estados.First(e => e.Nombre == "Main"), 1f, salida))
+                Comprobar(BarraConDosColores(v, SystemColors.Highlight, SystemColors.Window, "Contraste alto"),
+                    "Contraste alto: la barra de avance tiene trozo (Highlight) y pista (Window): no parece llena ni terminada");
             Paleta.ContrasteAltoForzado = false;
+            using (var v = Reproducir(estados.First(e => e.Nombre == "Main"), 1f, salida))
+            {
+                var p = Paleta.DelLienzo();
+                Comprobar(BarraConDosColores(v, p.OroApagado, p.Divisor, "lienzo"), "sin Contraste alto la barra sigue como el lienzo: trozo oro apagado sobre la pista");
+            }
 
             // Sin «Mostrar animaciones en Windows»: la barra de avance son rayas quietas (sin porcentaje ni movimiento).
             using (var v = Reproducir(estados.First(e => e.Nombre == "Main"), 1f, salida))
@@ -149,6 +166,11 @@ namespace DDCoop.Lanzador.Arnes
             Decir("");
             Decir("--- detalles, foco y teclado ---");
             Teclado(estados, salida);
+
+            // 6. Lo que encontro el revisor en contexto limpio (29-nov-2026).
+            Decir("");
+            Decir("--- lo que encontro el revisor: minimizar, el aviso de no cerrar, detalles y fallo ---");
+            DelRevisor(estados, salida);
 
             Decir("");
             Decir("RESULTADO: " + (_fallos == 0 ? "BIEN" : "MAL") + " (" + _oks + " comprobaciones, " + _fallos + " fallos)");
@@ -213,7 +235,9 @@ namespace DDCoop.Lanzador.Arnes
             }
         }
 
-        private static Ventana Reproducir(Estado e, float zoom, string salida)
+        /// <summary><paramref name="abrirDetallesEn"/> &gt;= 0: pulsa «Ver detalles» justo antes de dictar esa linea (la persona lo abre
+        /// mientras trabaja).</summary>
+        private static Ventana Reproducir(Estado e, float zoom, string salida, int abrirDetallesEn = -1)
         {
             Ventana.ZoomForzado = zoom;
             var v = new Ventana(Opciones.Leer(new[] { "--fuera-de-pantalla" }), new Registro(Path.Combine(salida, "arnes-lanzador.log")), @"C:\junto", @"C:\carpeta", false);
@@ -225,6 +249,7 @@ namespace DDCoop.Lanzador.Arnes
             var tono = TonoFinal(Motivo(s));
             for (int i = 0; i < s.Count; i++)
             {
+                if (i == abrirDetallesEn) Todos(v).OfType<BotonLienzo>().First(b => b.Clase == ClaseDeBoton.Enlace).PerformClick();
                 string l = s[i];
                 if (l.StartsWith("titular: ", StringComparison.Ordinal)) v.Titular(l.Substring(9), conFin && i == ultimoTitular ? tono : Tono.Normal);
                 else if (l.StartsWith("paso: ", StringComparison.Ordinal)) v.Decir(l.Substring(6));
@@ -331,6 +356,194 @@ namespace DDCoop.Lanzador.Arnes
             bool fin = r.Any(l => l.StartsWith("# fin ", StringComparison.Ordinal));
             if (fin) ok = ok && hijas.Any(h => h.Visible && h.Clase.IndexOf("BUTTON", StringComparison.OrdinalIgnoreCase) >= 0 && h.Texto == "Cerrar");
             Comprobar(ok, et + ": contrato con probar-lanzador (titular, indicacion " + ind.Length + " letras, lista de " + pasos.Count + " pasos = EDIT, botones" + (fin ? " y «Cerrar»" : "") + ")");
+        }
+
+        // ---- [29-nov-2026] Lo que se VE sin abrir «Ver detalles» = lo que dice el registro (defecto 4 del revisor) ---------------
+
+        private static string Problema(Ventana v, List<string> r, bool aMitad)
+        {
+            var vistos = Hijas(v.Handle).Where(h => h.Visible).Select(h => new Visto { Clase = h.Clase, Texto = h.Texto }).ToList();
+            return LoQueSeVe.Problema(vistos, r, aMitad, Trabajo.Pasos);
+        }
+
+        /// <summary>Probador\LoQueSeVe.cs (el mismo que usa probar-lanzador con el .exe de verdad): todo texto visible sale del registro o
+        /// es un rotulo de la ventana, la tarjeta lleva los pasos del registro enteros, y se ve lo que tiene que verse en ese estado.</summary>
+        private static void SeVe(Estado e, Ventana v, string et)
+        {
+            string problema = Problema(v, e.Lineas, false);
+            Comprobar(problema == null, et + ": lo que se ve sin «Ver detalles» sale de su registro" + (problema == null ? "" : ": " + problema));
+        }
+
+        /// <summary>En una captura de la ventana, por el medio de la barra de avance de la tarjeta: hay pixeles del color del trozo y del de
+        /// la pista (al menos un 15 % de cada uno).</summary>
+        private static bool BarraConDosColores(Ventana v, Color trozo, Color pista, string et)
+        {
+            var t = Todos(v).OfType<TarjetaDePasos>().First();
+            if (t.Barra.IsEmpty)
+            {
+                Decir("    (" + et + ": la tarjeta no tiene barra)");
+                return false;
+            }
+
+            var o = v.PointToClient(t.PointToScreen(Point.Empty));
+            var r = new Rectangle(o.X + t.Barra.X, o.Y + t.Barra.Y, t.Barra.Width, t.Barra.Height);
+            int deTrozo = 0, dePista = 0, total = 0;
+            using (var bmp = new Bitmap(v.Width, v.Height, PixelFormat.Format24bppRgb))
+            {
+                v.DrawToBitmap(bmp, new Rectangle(0, 0, v.Width, v.Height));
+                int y = r.Y + r.Height / 2;
+                for (int x = r.X + r.Height; x < r.Right - r.Height; x++)
+                {
+                    var c = bmp.GetPixel(x, y);
+                    total++;
+                    if (c.R == trozo.R && c.G == trozo.G && c.B == trozo.B) deTrozo++;
+                    else if (c.R == pista.R && c.G == pista.G && c.B == pista.B) dePista++;
+                }
+            }
+
+            Decir("    barra (" + et + "): " + total + " pixeles por el medio; trozo #" + trozo.ToArgb().ToString("X8").Substring(2) + " " + deTrozo + ", pista #" + pista.ToArgb().ToString("X8").Substring(2) + " " + dePista);
+            return total > 0 && deTrozo * 100 >= total * 15 && dePista * 100 >= total * 15;
+        }
+
+        private const int WM_SYSCOMMAND = 0x0112, SC_MINIMIZE = 0xF020, SC_RESTORE = 0xF120, SC_CLOSE = 0xF060;
+
+        /// <summary>El control que ensena exactamente <paramref name="texto"/> y se ve (IsWindowVisible: el y todos sus padres); o null.</summary>
+        private static Control ALaVista(Ventana v, string texto)
+        {
+            return Todos(v).FirstOrDefault(c => c.Text == texto && c.IsHandleCreated && IsWindowVisible(c.Handle));
+        }
+
+        /// <summary>Dentro de lo que se ve del cuerpo (que puede estar desplazado): entero si cabe; si no, al menos su principio.</summary>
+        private static bool DentroDelCuerpo(Control c, CuerpoDesplazable cuerpo)
+        {
+            int alto = cuerpo.ClientSize.Height;
+            return c.Parent == cuerpo && c.Top >= 0 && c.Top < alto && (c.Bottom <= alto || c.Height > alto);
+        }
+
+        private static void DelRevisor(List<Estado> estados, string salida)
+        {
+            var main = estados.First(e => e.Nombre == "Main");
+            var listo = estados.First(e => e.Nombre == "Listo");
+            var fallo = estados.First(e => e.Nombre == "Fallo");
+            var oneDrive = estados.First(e => e.Nombre == "OneDrive");
+            // Las dos lineas con texto que siguen a «Main» en la sesion real (la copia y su comprobacion).
+            var siguientes = listo.Lineas.Skip(main.Lineas.Count).Where(l => l.StartsWith("paso: ", StringComparison.Ordinal) && l.Substring(6).Trim().Length > 0)
+                .Select(l => l.Substring(6)).Take(2).ToList();
+            Decir("    lineas siguientes de la sesion real: " + string.Join(" | ", siguientes.Select(l => l.Trim()).ToArray()));
+
+            // Defecto 1 (grave): minimizar y restaurar. Minimizada, WinForms da 0 de ancho: la ventana tiene que volver con su tamano
+            // (o, si mientras estaba minimizada llegaron lineas, con el mismo ancho y lo que necesite de alto), nunca de 2 px.
+            foreach (var z in new[] { 1f, 1.5f })
+            {
+                string zz = z.ToString("0.##", CultureInfo.InvariantCulture);
+                foreach (var caso in new[] { "trabajando", "trabajando, con lineas nuevas mientras esta minimizada", "terminada en fallo" })
+                {
+                    bool terminada = caso.StartsWith("terminada", StringComparison.Ordinal), conLineas = caso.Contains("con lineas");
+                    using (var v = Reproducir(terminada ? fallo : main, z, salida))
+                    {
+                        if (!terminada) v.Ocupado(true);
+                        var antes = v.ClientSize;
+                        PostMessageW(v.Handle, WM_SYSCOMMAND, new IntPtr(SC_MINIMIZE), IntPtr.Zero);
+                        Bombear();
+                        bool minimizada = v.WindowState == FormWindowState.Minimized;
+                        var enMinimizada = v.ClientSize;
+                        if (conLineas)
+                        {
+                            foreach (var l in siguientes) v.Decir(l);
+                            Bombear();
+                        }
+
+                        PostMessageW(v.Handle, WM_SYSCOMMAND, new IntPtr(SC_RESTORE), IntPtr.Zero);
+                        Bombear();
+                        var despues = v.ClientSize;
+                        bool bien = minimizada && v.WindowState == FormWindowState.Normal && despues.Width == antes.Width && despues.Height >= antes.Height &&
+                                    (conLineas || despues.Height == antes.Height);
+                        Comprobar(bien, "minimizar y restaurar (" + caso + ", zoom " + zz + "): " + antes.Width + "x" + antes.Height + " -> minimizada=" + minimizada +
+                                        " (" + enMinimizada.Width + "x" + enMinimizada.Height + ") -> " + v.WindowState + " " + despues.Width + "x" + despues.Height);
+                        NadaCortado(v, "tras minimizar y restaurar (" + caso + ", zoom " + zz + ")");
+                        Capturar(v, Path.Combine(salida, "restaurada-" + (terminada ? "fallo" : conLineas ? "con-lineas" : "trabajando") + "-zoom" + zz + ".png"));
+                        v.Ocupado(false);
+                    }
+                }
+            }
+
+            // Defecto 2 (medio): la «✕» mientras instala. El aviso se ve ENTERO y a la vista mientras instala (la tarjeta sigue con la
+            // ultima linea del trabajo), tambien tras la linea siguiente y en un segundo intento con «Ver detalles» abierto (vuelve a la
+            // vista del aviso, sin repetirlo en la lista); al acabar de instalar, se quita.
+            string aviso = LoQueSeVe.AvisoDeNoCerrar.Trim();
+            foreach (var z in new[] { 1f, 3.375f })
+            {
+                string zz = z.ToString("0.###", CultureInfo.InvariantCulture);
+                using (var v = Reproducir(main, z, salida))
+                {
+                    bool cerrada = false;
+                    v.FormClosed += delegate { cerrada = true; };
+                    var tarjeta = Todos(v).OfType<TarjetaDePasos>().First();
+                    var cuerpo = Todos(v).OfType<CuerpoDesplazable>().First();
+                    var marco = Todos(v).OfType<MarcoDelDetalle>().First();
+                    var enlace = Todos(v).OfType<BotonLienzo>().First(b => b.Clase == ClaseDeBoton.Enlace);
+                    v.Ocupado(true);
+                    if (cuerpo.AutoScroll)
+                    {
+                        cuerpo.AutoScrollPosition = new Point(0, 100000);   // con la letra enorme, el cuerpo abajo del todo
+                        Bombear();
+                    }
+
+                    PostMessageW(v.Handle, WM_SYSCOMMAND, new IntPtr(SC_CLOSE), IntPtr.Zero);
+                    Bombear();
+                    var visto = ALaVista(v, aviso);
+                    Comprobar(!cerrada && visto != null && DentroDelCuerpo(visto, cuerpo) && !tarjeta.Text.Contains("(Espera"),
+                        "la «✕» mientras instala (zoom " + zz + "): no se cierra y el aviso se ve entero" + (visto == null ? " [no se ve]" : ", dentro de lo que se ve del cuerpo (" + visto.Bounds + ")") + ", fuera de la tarjeta");
+                    string problema = Problema(v, main.Lineas.Concat(new[] { "paso: " + LoQueSeVe.AvisoDeNoCerrar }).ToList(), false);
+                    Comprobar(problema == null, "con el aviso (zoom " + zz + "): lo que se ve sale del registro" + (problema == null ? "" : ": " + problema));
+                    NadaCortado(v, "con el aviso de no cerrar (zoom " + zz + ")");
+                    Capturar(v, Path.Combine(salida, "aviso-no-cerrar-1-zoom" + zz + ".png"));
+
+                    v.Decir(siguientes[0]);
+                    Bombear();
+                    visto = ALaVista(v, aviso);
+                    Comprobar(visto != null && tarjeta.Text.EndsWith("\r\n" + siguientes[0].Trim(), StringComparison.Ordinal),
+                        "tras la linea siguiente del trabajo (zoom " + zz + "): el aviso sigue a la vista y la tarjeta ensena esa linea");
+
+                    enlace.PerformClick();
+                    Bombear();
+                    bool enDetalles = marco.Visible;
+                    int lineas = marco.Lista.Lines.Length;
+                    PostMessageW(v.Handle, WM_SYSCOMMAND, new IntPtr(SC_CLOSE), IntPtr.Zero);
+                    Bombear();
+                    visto = ALaVista(v, aviso);
+                    Comprobar(!cerrada && enDetalles && !marco.Visible && visto != null && DentroDelCuerpo(visto, cuerpo) && marco.Lista.Lines.Length == lineas,
+                        "2.º intento con «Ver detalles» abierto (zoom " + zz + "): no se cierra, vuelve a la vista con el aviso a la vista y no lo repite en la lista (" + lineas + " -> " + marco.Lista.Lines.Length + " lineas)");
+                    Capturar(v, Path.Combine(salida, "aviso-no-cerrar-2-zoom" + zz + ".png"));
+
+                    v.Ocupado(false);
+                    Bombear();
+                    Comprobar(!cerrada && ALaVista(v, aviso) == null, "al acabar de instalar (ocupado=no, zoom " + zz + ") el aviso se quita: ya se puede cerrar");
+                }
+            }
+
+            // Defecto 3 (medio): «Ver detalles» abierto mientras trabaja y el trabajo acaba en fallo o en aviso: al terminar se ensena la
+            // explicacion (la indicacion entera, el boton) y no la lista; los detalles se pueden volver a abrir.
+            foreach (var e in new[] { fallo, oneDrive })
+            {
+                int ultimoTitular = e.Lineas.FindLastIndex(l => l.StartsWith("titular: ", StringComparison.Ordinal));
+                using (var v = Reproducir(e, 1f, salida, ultimoTitular))
+                {
+                    Bombear();
+                    var marco = Todos(v).OfType<MarcoDelDetalle>().First();
+                    var enlace = Todos(v).OfType<BotonLienzo>().First(b => b.Clase == ClaseDeBoton.Enlace);
+                    string ind = Bloque(e.Lineas, "indicación: ");
+                    bool indicacion = Hijas(v.Handle).Any(h => h.Visible && h.Texto == ind);
+                    Comprobar(indicacion && !marco.Visible && enlace.Text == "Ver detalles",
+                        e.Nombre + " con «Ver detalles» abierto al terminar: se ensena la explicacion (indicacion visible=" + indicacion + ", detalles visibles=" + marco.Visible + ", enlace «" + enlace.Text + "»)");
+                    Contrato(e, v, e.Nombre + " con «Ver detalles» abierto al terminar");
+                    SeVe(e, v, e.Nombre + " con «Ver detalles» abierto al terminar");
+                    Capturar(v, Path.Combine(salida, "detalles-y-" + e.Nombre + ".png"));
+                    enlace.PerformClick();
+                    Bombear();
+                    Comprobar(marco.Visible && enlace.Text == "Ver la explicación", e.Nombre + ": los detalles se pueden volver a abrir («" + enlace.Text + "»)");
+                }
+            }
         }
 
         /// <summary>Nada se sale de su contenedor (salvo dentro del cuerpo desplazable, que entonces desplaza) y cada texto cabe en

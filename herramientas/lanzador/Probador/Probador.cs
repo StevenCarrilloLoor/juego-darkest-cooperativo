@@ -477,8 +477,47 @@ namespace DDCoop.Lanzador.Probador
                 pulsada = true;
                 _i.Decir("    (b) pulso la X de la ventana del lanzador (WM_SYSCOMMAND SC_CLOSE) mientras instala");
             };
-            var r = CorrerQueSeCierraCon("(b)", _exe, _local, TimeSpan.FromMinutes(5), "app-abierta", pulsarLaX, "--fuera-de-pantalla", "--carpeta", _local, "--destino-raiz", _raizF, "--destino-usuario", _usuarioF);
+            // [29-nov-2026] Defecto 2 del revisor en contexto limpio: tras la X, mientras sigue instalando, el aviso se tiene que VER entero
+            // en la ventana (no solo en la lista, oculta tras «Ver detalles»), y lo demas que se ve tiene que salir de su registro (leido
+            // DESPUES que la ventana: vale la tarjeta de cualquier trozo del principio).
+            bool mirada = false, aunInstalando = false, avisoALaVista = false;
+            string problemaAMitad = null;
+            string aviso = LoQueSeVe.AvisoDeNoCerrar.Trim();
+            Action<List<string>, Process> pulsarLaXYMirar = delegate(List<string> s, Process p)
+            {
+                pulsarLaX(s, p);
+                if (!pulsada || mirada || !s.Any(l => l == "paso: " + LoQueSeVe.AvisoDeNoCerrar)) return;
+                IntPtr v = Nativo2.VentanaDe(p.Id, "Cooperativo de Darkest Dungeon");
+                if (v == IntPtr.Zero) return;
+                List<Hija> hijas = null;
+                for (int k = 0; k < 10; k++)   // la ventana lo pone a la vista justo despues de apuntarlo (unos ms)
+                {
+                    hijas = Hijas(v);
+                    if (hijas.Any(h => h.Visible && h.Texto == aviso)) break;
+                    Thread.Sleep(100);
+                }
+
+                var despues = Sesion(Path.Combine(_local, "lanzador.log"), p.Id);
+                mirada = true;
+                aunInstalando = !despues.Any(l => l == "# ocupado=no");
+                avisoALaVista = hijas.Any(h => h.Visible && h.Texto == aviso);
+                problemaAMitad = LoQueSeVe.Problema(hijas.Where(h => h.Visible).Select(h => new Visto { Clase = h.Clase, Texto = h.Texto }).ToList(), despues, true, PasosDelTrabajo);
+                _i.Decir("    (b) miro la ventana tras la X: aviso a la vista=" + avisoALaVista + ", sigue instalando=" + aunInstalando);
+                Capturar(v, Path.Combine(_capturas, "b-tras-la-X-lanzador.png"));
+            };
+            var r = CorrerQueSeCierraCon("(b)", _exe, _local, TimeSpan.FromMinutes(5), "app-abierta", pulsarLaXYMirar, "--fuera-de-pantalla", "--carpeta", _local, "--destino-raiz", _raizF, "--destino-usuario", _usuarioF);
             if (r == null) return;
+            _i.Comprobar(mirada, "(b) se pudo mirar la ventana tras la X (con el aviso ya en su registro)");
+            if (mirada && aunInstalando)
+            {
+                _i.Comprobar(avisoALaVista, "(b) tras la X, mientras sigue instalando, el aviso «" + aviso.Substring(0, 40) + "…» se ve ENTERO en la ventana (un control visible con ese texto)");
+                _i.Comprobar(problemaAMitad == null, "(b) a mitad de instalar, lo que se ve (tarjeta, «Paso N de " + PasosDelTrabajo + "», aviso) sale de su registro" + (problemaAMitad == null ? "" : ": " + problemaAMitad));
+            }
+            else if (mirada) _i.Decir("  [nota] (b) acabo de instalar antes de poder mirar la ventana: el aviso a la vista no se pudo comprobar aqui (lo comprueba el arnes)");
+            var pasosDelRegistro = LoQueSeVe.Pasos(r.Where(l => l.StartsWith("paso: ", StringComparison.Ordinal)).Select(l => l.Substring(6)));
+            _i.Comprobar(string.Join(",", pasosDelRegistro.Select(f => f[3]).ToArray()) == "1,2,3,4,5" && pasosDelRegistro.Count == PasosDelTrabajo,
+                "(b) la primera vez tiene los pasos 1 a " + PasosDelTrabajo + " (lo que dicen «Paso N de " + PasosDelTrabajo + "» y «Los " + PasosDelTrabajo + " pasos están bien»): " +
+                string.Join(",", pasosDelRegistro.Select(f => f[3]).ToArray()));
             _i.Comprobar(r.Any(l => l.StartsWith("paso:    Primera vez en este usuario de Windows: lo preparo ahora", StringComparison.Ordinal)), "(b) «Primera vez en este usuario de Windows: lo preparo ahora…»");
             _i.Comprobar(r.Any(l => l == "paso:    Huella del paquete comprobada: es la misma que la de su «.sha256» (" + Logica.HuellaCorta(_huella) + ").") &&
                          r.Any(l => l == "# huella de referencia=" + _huella + " paquete=" + _huella), "(b) compara el paquete con su .sha256 ANTES de copiarlo: es la misma");
@@ -784,6 +823,7 @@ namespace DDCoop.Lanzador.Probador
 
                 ComprobarFueraDePantalla(et + " la ventana del lanzador", v);
                 CompararVentana(et, v, r);
+                CompararLoQueSeVe(et, Hijas(v), r, false);
                 Capturar(v, Path.Combine(_capturas, et.Trim('(', ')') + "-lanzador.png"));
                 CerrarConWmClose(et + " lanzador", p, v, codigoEsperado);
                 return r;
@@ -820,7 +860,11 @@ namespace DDCoop.Lanzador.Probador
                 if (v != IntPtr.Zero)
                 {
                     var hijas = Hijas(v);
-                    if (!p.HasExited && hijas.Count > 0) CompararVentana(et, v, r);
+                    if (!p.HasExited && hijas.Count > 0)
+                    {
+                        CompararVentana(et, v, r);
+                        CompararLoQueSeVe(et, hijas, r, false);   // [29-nov-2026] con lo leido ANTES de que se cierre sola
+                    }
                     else _i.Decir("  [nota] " + et + " se cerro antes de poder leer su ventana: consta su registro");
                 }
                 else
@@ -916,6 +960,20 @@ namespace DDCoop.Lanzador.Probador
             }
 
             _i.Comprobar(hijas.Any(h => h.Visible && h.Clase.IndexOf("BUTTON", StringComparison.OrdinalIgnoreCase) >= 0 && h.Texto == "Cerrar"), et + " y el boton «Cerrar»");
+        }
+
+        /// <summary>Trabajo.Pasos (el probador no compila Trabajo.cs): (b) comprueba que la primera vez de verdad tiene los pasos 1 a 5.</summary>
+        private const int PasosDelTrabajo = 5;
+
+        /// <summary>[29-nov-2026] Lo que se VE sin abrir «Ver detalles» (la tarjeta, «Paso N de 5», la linea del Listo, el aviso de «no la
+        /// cierres») sale de su registro, y se ve lo que tiene que verse (Probador\LoQueSeVe.cs). Defecto 4 del revisor en contexto limpio:
+        /// CompararVentana compara la lista entera, que desde el lienzo va oculta tras «Ver detalles»; esto mira lo que se ve.</summary>
+        private void CompararLoQueSeVe(string et, List<Hija> hijas, List<string> r, bool aMitad)
+        {
+            var vistos = hijas.Where(h => h.Visible).Select(h => new Visto { Clase = h.Clase, Texto = h.Texto }).ToList();
+            string problema = LoQueSeVe.Problema(vistos, r, aMitad, PasosDelTrabajo);
+            _i.Comprobar(problema == null, et + " lo que se ve sin «Ver detalles» (" + vistos.Count(x => x.Texto.Length > 0) + " textos visibles) sale de su registro" +
+                                           (problema == null ? "" : ": " + problema));
         }
 
         private void CerrarConWmClose(string et, Process p, IntPtr v, int codigoEsperado)

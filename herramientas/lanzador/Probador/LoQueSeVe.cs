@@ -1,0 +1,181 @@
+// Lo que la ventana del lanzador ENSENA sin abrir «Ver detalles», comparado con su registro (lanzador.log). [29-nov-2026] Defecto 4
+// del revisor en contexto limpio: desde el lienzo, la lista entera de pasos (el EDIT) va tras «Ver detalles» y lo que se ve es una
+// tarjeta con los pasos, «Paso N de 5», la linea del estado Listo y el aviso de «no la cierres»; las pruebas solo comparaban el EDIT.
+// Esto compara lo que se lee desde fuera de cada hija VISIBLE (WM_GETTEXT e IsWindowVisible):
+//   1. todo texto visible sale del registro (el titular, la indicacion, un boton, una linea «paso:» o el nombre de un paso, la lista
+//      entera) o es un rotulo fijo de la ventana («Cerrar», «Ver detalles», «Ver los pasos», «Ver la explicación», su nombre,
+//      «Paso N de 5» con N de un paso del registro, «Los 5 pasos están bien» solo si el registro tiene los pasos 1 a 5); la tarjeta
+//      lleva en su texto cada paso («N. Nombre» y su ultima linea con texto) ENTERO, tal cual;
+//   2. se ve lo que tiene que verse: trabajando o en un informe (codigo 0 sin cerrarse sola), la tarjeta; trabajando, «Paso N de 5»;
+//      en Listo (se cierra sola), la ultima linea del ultimo paso (o su nombre si no tiene).
+// La regla de la tarjeta (que linea abre un paso) se reescribe aqui A PROPOSITO, sin llamar a VistaDePasos.cs: si las dos se separan,
+// falla. El aviso de «no la cierres» lo dice la propia ventana (no el trabajo): va en la lista y en el registro, pero no en la tarjeta.
+// Lo compilan el probador (probar-lanzador.ps1 y Arnes\mutantes-vista.ps1) y el arnes (Arnes\correr-arnes.ps1). C# 5.
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Text;
+using System.Text.RegularExpressions;
+
+namespace DDCoop.Lanzador.Probador
+{
+    /// <summary>Una hija visible de la ventana: su clase de Windows y su texto (WM_GETTEXT).</summary>
+    internal sealed class Visto
+    {
+        public string Clase;
+        public string Texto;
+    }
+
+    internal static class LoQueSeVe
+    {
+        public const string Nombre = "Cooperativo de Darkest Dungeon";
+
+        /// <summary>La linea que dice la ventana si se intenta cerrar mientras instala (Ventana.OnFormClosing), tal cual va al registro.</summary>
+        public const string AvisoDeNoCerrar = "   (Espera, no la cierres todavía: estoy instalando el cooperativo y quedaría a medias. Esta ventana se podrá cerrar en cuanto acabe.)";
+
+        private static readonly Regex Cabecera = new Regex("^(\\d{1,2})\\. (\\S.*)$", RegexOptions.CultureInvariant);
+
+        /// <summary>Los pasos del registro, en orden: {«N. Nombre», su ultima linea con texto (sin espacios delante) o "", el nombre, N}.
+        /// Abre paso una linea «N. …» sin espacios delante con N mayor que el del paso anterior; lo de antes del paso 1 no cuenta.</summary>
+        public static List<string[]> Pasos(IEnumerable<string> lineasPaso)
+        {
+            var filas = new List<string[]>();
+            int previo = 0;
+            foreach (var l in lineasPaso)
+            {
+                if (l == AvisoDeNoCerrar) continue;
+                var m = Cabecera.Match(l ?? "");
+                if (m.Success)
+                {
+                    int n = int.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture);
+                    if (n > previo)
+                    {
+                        previo = n;
+                        string nombre = m.Groups[2].Value.TrimEnd();
+                        filas.Add(new[] { n.ToString(CultureInfo.InvariantCulture) + ". " + nombre, "", nombre, n.ToString(CultureInfo.InvariantCulture) });
+                        continue;
+                    }
+                }
+
+                if (filas.Count == 0) continue;
+                string t = (l ?? "").Trim();
+                if (t.Length > 0) filas[filas.Count - 1][1] = t;
+            }
+
+            return filas;
+        }
+
+        /// <summary>El texto de la tarjeta para esos pasos: cada «N. Nombre» y, debajo, su ultima linea (si tiene), separados por CRLF.</summary>
+        public static string Tarjeta(List<string[]> filas)
+        {
+            var b = new StringBuilder();
+            foreach (var f in filas)
+            {
+                if (b.Length > 0) b.Append("\r\n");
+                b.Append(f[0]);
+                if (f[1].Length > 0) b.Append("\r\n").Append(f[1]);
+            }
+
+            return b.ToString();
+        }
+
+        private static string Corto(string t)
+        {
+            t = (t ?? "").Replace("\r\n", " | ");
+            return t.Length <= 120 ? t : t.Substring(0, 117) + "...";
+        }
+
+        private static string Ultimo(IList<string> r, string prefijo)
+        {
+            var l = r.LastOrDefault(x => x.StartsWith(prefijo, StringComparison.Ordinal));
+            return l == null ? "" : l.Substring(prefijo.Length);
+        }
+
+        private static string Bloque(IList<string> r, string prefijo)
+        {
+            int fin = -1;
+            for (int k = r.Count - 1; k >= 0; k--)
+                if (r[k].StartsWith(prefijo, StringComparison.Ordinal)) { fin = k; break; }
+            if (fin < 0) return "";
+            int ini = fin;
+            while (ini > 0 && r[ini - 1].StartsWith(prefijo, StringComparison.Ordinal)) ini--;
+            var partes = new List<string>();
+            for (int k = ini; k <= fin; k++) partes.Add(r[k].Substring(prefijo.Length));
+            return string.Join("\r\n", partes.ToArray());
+        }
+
+        /// <summary>null si lo que se ve cuadra con el registro; si no, que no cuadra. <paramref name="aMitad"/> = la ventana se leyo
+        /// mientras trabajaba y el registro DESPUES (puede llevar lineas que la ventana aun no ensena): valen la tarjeta, «Paso N de …» y
+        /// la lista de cualquier trozo del principio del registro. <paramref name="total"/> = los pasos del trabajo (Trabajo.Pasos).</summary>
+        public static string Problema(IEnumerable<Visto> visibles, IList<string> registro, bool aMitad, int total)
+        {
+            var vistos = visibles.Where(v => !string.IsNullOrEmpty(v.Texto)).ToList();
+            var pasos = registro.Where(l => l.StartsWith("paso: ", StringComparison.Ordinal)).Select(l => l.Substring(6)).ToList();
+            string titular = Ultimo(registro, "titular: ");
+            string indicacion = Bloque(registro, "indicación: ");
+            var botones = new HashSet<string>(registro.Where(l => l.StartsWith("botón: «", StringComparison.Ordinal) && l.IndexOf("» (abre ", StringComparison.Ordinal) > 8)
+                .Select(l => l.Substring(8, l.IndexOf("» (abre ", StringComparison.Ordinal) - 8)));
+            var rotulos = new HashSet<string> { Nombre, "Cerrar", "Ver detalles", "Ver los pasos", "Ver la explicación" };
+            var filas = Pasos(pasos);
+            var lineas = new HashSet<string>(pasos.Select(p => p.Trim()).Where(t => t.Length > 0));
+            foreach (var f in filas) lineas.Add(f[2]);
+
+            // Lo que vale para la tarjeta, «Paso N de …» y la lista: lo de todo el registro (o, a mitad, lo de cualquier trozo del principio).
+            var tarjetas = new HashSet<string>();
+            var progresos = new HashSet<string>();
+            var listas = new HashSet<string>();
+            for (int k = aMitad ? 0 : pasos.Count; k <= pasos.Count; k++)
+            {
+                var trozo = pasos.Take(k).ToList();
+                var ft = Pasos(trozo);
+                if (ft.Count > 0)
+                {
+                    tarjetas.Add(Tarjeta(ft));
+                    progresos.Add("Paso " + ft[ft.Count - 1][3] + " de " + total.ToString(CultureInfo.InvariantCulture));
+                }
+
+                listas.Add(string.Concat(trozo.Select(p => p + "\r\n").ToArray()));
+            }
+
+            bool todos = filas.Count == total;
+            for (int k = 0; k < filas.Count && todos; k++) todos = filas[k][3] == (k + 1).ToString(CultureInfo.InvariantCulture);
+            string resumen = "Los " + total.ToString(CultureInfo.InvariantCulture) + " pasos están bien";
+
+            // 1. Todo lo visible sale del registro (o es un rotulo de la ventana).
+            foreach (var v in vistos)
+            {
+                bool esEdit = v.Clase.IndexOf("EDIT", StringComparison.OrdinalIgnoreCase) >= 0;
+                if (esEdit)
+                {
+                    if (listas.Contains(v.Texto)) continue;
+                    return "la lista visible (EDIT) no es la de sus lineas «paso:» (" + v.Texto.Length + " letras)";
+                }
+
+                if (v.Texto == titular || v.Texto == indicacion || botones.Contains(v.Texto) || rotulos.Contains(v.Texto) || lineas.Contains(v.Texto)) continue;
+                if (tarjetas.Contains(v.Texto) || progresos.Contains(v.Texto)) continue;
+                if (v.Texto == resumen && todos) continue;
+                if (v.Texto == resumen) return "ensena «" + resumen + "» y su registro no tiene los pasos 1 a " + total + " (" + filas.Count + " pasos)";
+                return "ensena «" + Corto(v.Texto) + "» (" + v.Clase + "), que no esta en su registro";
+            }
+
+            // 2. Se ve lo que tiene que verse (si «Ver detalles» esta abierto, se ve la lista entera: ya comparada arriba).
+            if (filas.Count == 0 || vistos.Any(v => v.Clase.IndexOf("EDIT", StringComparison.OrdinalIgnoreCase) >= 0)) return null;
+            string fin = registro.FirstOrDefault(l => l.StartsWith("# fin ", StringComparison.Ordinal));
+            bool listo = fin != null && fin.EndsWith(" cierre=solo", StringComparison.Ordinal);
+            bool informe = fin != null && fin.StartsWith("# fin codigo=0 ", StringComparison.Ordinal) && fin.EndsWith(" cierre=persona", StringComparison.Ordinal);
+            if ((fin == null || informe) && !vistos.Any(v => tarjetas.Contains(v.Texto)))
+                return "no se ve la tarjeta de pasos (esperada: «" + Corto(Tarjeta(filas)) + "»)";
+            if (fin == null && !vistos.Any(v => progresos.Contains(v.Texto)))
+                return "no se ve «Paso N de " + total + "» mientras trabaja";
+            if (listo)
+            {
+                var u = filas[filas.Count - 1];
+                string t = u[1].Length > 0 ? u[1] : u[2];
+                if (!vistos.Any(v => v.Texto == t)) return "en Listo no se ve la ultima linea del ultimo paso: «" + Corto(t) + "»";
+            }
+
+            return null;
+        }
+    }
+}
