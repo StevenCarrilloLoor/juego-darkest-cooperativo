@@ -76,7 +76,7 @@ namespace DDCoop.Lanzador.Arnes
             // [29-nov-2026, ronda 4] «solo-volver»: solo la seccion 10 (cerrar «Ver detalles» con letra enorme), para probarla rapido.
             if (args.Length > 4 && args[4] == "solo-volver")
             {
-                VolverDeLosDetalles(sesiones, salida);
+                VolverDeLosDetalles(sesiones, rotas, salida);
                 Decir("");
                 Decir("RESULTADO: " + (_fallos == 0 ? "BIEN" : "MAL") + " (" + _oks + " comprobaciones, " + _fallos + " fallos; solo la seccion 10)");
                 _informe.Dispose();
@@ -213,7 +213,7 @@ namespace DDCoop.Lanzador.Arnes
             // 10. [29-nov-2026, ronda 4] Leve 1 de la ronda 3 del revisor: cerrar «Ver detalles» con letra enorme dejaba el cuerpo desplazado.
             Decir("");
             Decir("--- cerrar «Ver detalles» devuelve el cuerpo a donde estaba (ronda 3 del revisor, leve 1) ---");
-            VolverDeLosDetalles(sesiones, salida);
+            VolverDeLosDetalles(sesiones, rotas, salida);
 
             Decir("");
             Decir("RESULTADO: " + (_fallos == 0 ? "BIEN" : "MAL") + " (" + _oks + " comprobaciones, " + _fallos + " fallos)");
@@ -279,8 +279,9 @@ namespace DDCoop.Lanzador.Arnes
         }
 
         /// <summary><paramref name="abrirDetallesEn"/> &gt;= 0: pulsa «Ver detalles» justo antes de dictar esa linea (la persona lo abre
-        /// mientras trabaja).</summary>
-        private static Ventana Reproducir(Estado e, float zoom, string salida, int abrirDetallesEn = -1)
+        /// mientras trabaja). [29-nov-2026, tras la ronda 4] Con <paramref name="bajarAntes"/>, antes de abrirlos baja el cuerpo del todo, como
+        /// la persona que mira los pasos con la rueda.</summary>
+        private static Ventana Reproducir(Estado e, float zoom, string salida, int abrirDetallesEn = -1, bool bajarAntes = false)
         {
             Ventana.ZoomForzado = zoom;
             var v = new Ventana(Opciones.Leer(new[] { "--fuera-de-pantalla" }), new Registro(Path.Combine(salida, "arnes-lanzador.log")), @"C:\junto", @"C:\carpeta", false);
@@ -292,7 +293,17 @@ namespace DDCoop.Lanzador.Arnes
             var tono = TonoFinal(Motivo(s));
             for (int i = 0; i < s.Count; i++)
             {
-                if (i == abrirDetallesEn) Todos(v).OfType<BotonLienzo>().First(b => b.Clase == ClaseDeBoton.Enlace).PerformClick();
+                if (i == abrirDetallesEn)
+                {
+                    if (bajarAntes)
+                    {
+                        Bombear();
+                        Todos(v).OfType<CuerpoDesplazable>().First().AutoScrollPosition = new Point(0, 100000);
+                        Bombear();
+                    }
+
+                    Todos(v).OfType<BotonLienzo>().First(b => b.Clase == ClaseDeBoton.Enlace).PerformClick();
+                }
                 string l = s[i];
                 if (l.StartsWith("titular: ", StringComparison.Ordinal)) v.Titular(l.Substring(9), conFin && i == ultimoTitular ? tono : Tono.Normal);
                 else if (l.StartsWith("paso: ", StringComparison.Ordinal)) v.Decir(l.Substring(6));
@@ -970,13 +981,17 @@ namespace DDCoop.Lanzador.Arnes
         /// reales que lo recorren (OneDrive, FaltaJuego y juego-a-medias) a zoom 1, 2,25, 3,375 y 4,5: (a) abrirlos y cerrarlos con el
         /// enlace deja el cuerpo donde estaba y el titular a la vista (donde de verdad esta: RectangleToScreen); (b) si la persona lo habia
         /// bajado del todo, al cerrarlos vuelve abajo; (c) abiertos mientras trabaja, el final que los cierra (Indicar y Terminar) deja el
-        /// titular a la vista.</summary>
-        private static void VolverDeLosDetalles(List<List<string>> sesiones, string salida)
+        /// titular a la vista. (d) [tras la ronda 4; leve 1 del revisor de la ronda 4] Lo mismo que (c) pero con el cuerpo bajado del todo
+        /// antes de abrirlos, y tambien con la sesion real del Fallo: con 7bef23c el final los cerraba y devolvia el cuerpo a donde
+        /// estaba (542 a zoom 4,5), con el titular «No se ha podido instalar el cooperativo» fuera de la vista.</summary>
+        private static void VolverDeLosDetalles(List<List<string>> sesiones, List<List<string>> rotas, string salida)
         {
-            foreach (var motivo in new[] { "documentos", "juego", "juego-a-medias" })
+            foreach (var motivo in new[] { "documentos", "juego", "juego-a-medias", "fallo" })
             {
-                var s = sesiones.FirstOrDefault(x => Motivo(x) == motivo);
-                string nombre = motivo == "documentos" ? "OneDrive" : motivo == "juego" ? "FaltaJuego" : "juego-a-medias";
+                var s = motivo == "fallo"
+                    ? rotas.FirstOrDefault(x => Motivo(x).StartsWith("instalador codigo=", StringComparison.Ordinal))
+                    : sesiones.FirstOrDefault(x => Motivo(x) == motivo);
+                string nombre = motivo == "documentos" ? "OneDrive" : motivo == "juego" ? "FaltaJuego" : motivo == "fallo" ? "Fallo" : "juego-a-medias";
                 if (!Comprobar(s != null, "el registro trae la sesion «" + motivo + "» (" + nombre + ")")) continue;
                 var e = new Estado(nombre, s, -1);
                 int ultimoTitular = s.FindLastIndex(l => l.StartsWith("titular: ", StringComparison.Ordinal));
@@ -1029,6 +1044,18 @@ namespace DDCoop.Lanzador.Arnes
                         Comprobar(!marco.Visible && aLaVista, nombre + " a zoom " + zz + ": con «Ver detalles» abierto mientras trabaja, al terminar (la explicacion a la vista): desplazado " +
                                                              (-cuerpo.AutoScrollPosition.Y) + ", titular a la vista=" + aLaVista);
                         if (z == 4.5f) Capturar(v, Path.Combine(salida, "volver-de-detalles-al-terminar-" + nombre + "-zoom" + zz + ".png"));
+                    }
+
+                    using (var v = Reproducir(e, z, salida, ultimoTitular, true))
+                    {
+                        Bombear();
+                        var cuerpo = Todos(v).OfType<CuerpoDesplazable>().First();
+                        var titular = Todos(v).OfType<Titular>().First();
+                        var marco = Todos(v).OfType<MarcoDelDetalle>().First();
+                        bool aLaVista = ALaVistaEnElCuerpo(titular, cuerpo);
+                        Comprobar(!marco.Visible && aLaVista, nombre + " a zoom " + zz + ": bajado del todo, «Ver detalles» abierto y llega el final (que los cierra): desplazado " +
+                                                             (-cuerpo.AutoScrollPosition.Y) + ", titular a la vista=" + aLaVista);
+                        if (z == 4.5f) Capturar(v, Path.Combine(salida, "volver-de-detalles-bajado-al-terminar-" + nombre + "-zoom" + zz + ".png"));
                     }
                 }
             }

@@ -512,8 +512,8 @@ namespace DDCoop.Lanzador
 
         // ---- Que se ve en cada estado ---------------------------------------------------------------------------------------
 
-        /// <summary>[29-nov-2026, ronda 4] Cuanto estaba desplazado el cuerpo al abrir «Ver detalles»: al cerrarlos (con el enlace, o porque
-        /// llega la indicacion o se termina) vuelve ahi. Leve 1 de la ronda 3 del revisor: a zoom 4,5 en OneDrive, abrirlos desplazaba el
+        /// <summary>[29-nov-2026, ronda 4] Cuanto estaba desplazado el cuerpo al abrir «Ver detalles»: al cerrarlos con el enlace vuelve ahi;
+        /// si los cierra la indicacion o el final, Indicar y Terminar lo ponen a 0 (el titular a la vista). Leve 1 de la ronda 3 del revisor: a zoom 4,5 en OneDrive, abrirlos desplazaba el
         /// cuerpo 461 px para poner el marco a la vista y, al cerrarlos, se quedaba asi (el titular fuera de la vista y el recuadro cortado).</summary>
         private int _desplazadoAntesDeLosDetalles;
         private bool _detallesPuestos;   // lo que dejo puesto el ultimo Actualizar (los detalles a la vista o no)
@@ -912,7 +912,14 @@ namespace DDCoop.Lanzador
                 _indicacion.Text = texto;
                 // [29-nov-2026] Lo que tiene que hacer la persona se ve aunque estuviera mirando «Ver detalles» (defecto del revisor:
                 // con los detalles abiertos, el fallo acababa sin explicacion a la vista). Los puede volver a abrir.
-                if (!string.IsNullOrEmpty(texto)) _verDetalles = false;
+                // [29-nov-2026, tras la ronda 4] Si los cierra la indicacion, el cuerpo sube arriba (titular a la vista) y no vuelve a donde
+                // estaba: con letra enorme, la persona que lo habia bajado se quedaba sin ver «No se ha podido...» (leve 1 del revisor 4).
+                if (!string.IsNullOrEmpty(texto))
+                {
+                    if (_verDetalles) _desplazadoAntesDeLosDetalles = 0;
+                    _verDetalles = false;
+                }
+
                 Actualizar();
                 BeginInvoke((MethodInvoker)AlFinalDeLaLista);
             });
@@ -950,6 +957,7 @@ namespace DDCoop.Lanzador
                 CodigoDeSalida = codigo;
                 _terminado = true;
                 _cerrarSola = cerrarSola;
+                if (_verDetalles) _desplazadoAntesDeLosDetalles = 0;   // [tras la ronda 4] y, si los cierra el final, el cuerpo arriba
                 _verDetalles = false;   // [29-nov-2026] al terminar, el estado final (la explicacion, el boton) a la vista
                 _avisoALaVista = false;
                 Actualizar();
