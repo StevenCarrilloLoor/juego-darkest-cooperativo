@@ -43,6 +43,10 @@ public sealed class Suceso
     /// <summary>¿Cuenta como "tirada del azar" en el sentido de comparar_trazas (Random, Reseed o Get seed)?</summary>
     public bool EsTiradaDeAzar => Tipo is TipoSuceso.TiradaAzar or TipoSuceso.Resiembra or TipoSuceso.LecturaSemilla;
 
+    /// <summary>[28-nov-2026] ¿Es la CARGA de una campana (`as_load_campaign - LoadProfile()`)? Lo que el juego sabia antes
+    /// (zona, combate) era de otra partida o del menu.</summary>
+    public bool EsCargaDeCampana => Tipo == TipoSuceso.Otro && Linea.Contains("as_load_campaign", StringComparison.Ordinal);
+
     /// <summary>¿Cuenta como "suceso de juego" en el sentido de comparar_trazas?</summary>
     public bool EsSucesoDeJuego => Tipo is TipoSuceso.Zona or TipoSuceso.Baldosa or TipoSuceso.InicioCombate
         or TipoSuceso.Puerta or TipoSuceso.MonstruosDerrotados or TipoSuceso.Probabilidad or TipoSuceso.TiradaAcierto

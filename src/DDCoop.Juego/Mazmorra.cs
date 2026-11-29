@@ -154,7 +154,13 @@ public sealed record PasilloDeMapa(string Id, string De, string A, IReadOnlyList
 /// ahora: cada juego la escribe a su ritmo) y <paramref name="X"/> (la X del grupo ahora) dependen del momento en que cada
 /// juego mira: la decision no debe salir de ellas.</summary>
 public sealed record LoQueVeElAndador(IReadOnlyList<Suceso> Rastro, int PrimeroNuevo, string Pasillo,
-    IReadOnlyList<BaldosaEnMarcha> AlEmpezar, IReadOnlyList<BaldosaEnMarcha> Ahora, double X, IReadOnlySet<string> Pasadas);
+    IReadOnlyList<BaldosaEnMarcha> AlEmpezar, IReadOnlyList<BaldosaEnMarcha> Ahora, double X, IReadOnlySet<string> Pasadas)
+{
+    /// <summary>[28-nov-2026, A-1 de la revision en limpio] La zona en la que el juego CARGO la partida: la de la partida leida al
+    /// empezar a andar (`raid/in_area` de <c>alEmpezar</c>), la misma en los dos juegos tras la barrera o el trasplante. Al
+    /// cargar una partida con el grupo en un pasillo el juego NO escribe `move to area` (solo `Moved onto areatile`).</summary>
+    public string ZonaDeLaCarga { get; init; } = "";
+}
 
 /// <summary>Una baldosa de pasillo en el ORDEN DE MARCHA (el que escribe el registro en `Moved onto areatile N`):
 /// si se entra por el extremo <c>A</c> el juego numera el pasillo al reves.</summary>
@@ -328,25 +334,35 @@ public sealed class MapaDeMazmorra
     /// `Loot:`, sin nada mas]. La curiosidad robada es la de esa baldosa de marcha (o la de entrada, si el botin sigue al
     /// `move to area` del pasillo por uno de sus extremos), si estaba pendiente al empezar y no pasada. Un botin tras otra
     /// cosa (combate, carga de la partida, otra zona) no es un robo.
+    /// [28-nov-2026, A-1 de la revision en limpio] La zona de la pisada es la del ultimo `move to area` desde la ultima CARGA de la
+    /// campana; si desde la carga no hubo ninguno (al cargar con el grupo en un pasillo el juego no lo escribe: tras cualquier
+    /// relanzamiento, reparacion o trasplante), la de la carga, <see cref="LoQueVeElAndador.ZonaDeLaCarga"/> (de la partida leida
+    /// al empezar, igual en los dos juegos). Nunca de la X ni de la partida del momento.
     /// </summary>
     public static BaldosaEnMarcha? CurioRobada(LoQueVeElAndador v)
     {
         for (int i = Math.Max(0, v.PrimeroNuevo); i < v.Rastro.Count; i++)
         {
             if (v.Rastro[i].Tipo != TipoSuceso.Botin) continue;
-            int marcha = BaldosaPisadaAntes(v.Rastro, i, v.Pasillo, v.AlEmpezar.Count);
-            if (marcha < 0 || marcha >= v.AlEmpezar.Count) continue;
-            var c = v.AlEmpezar[marcha];
-            if (c.Casilla.CurioPendiente && !v.Pasadas.Contains(v.Pasillo + ":" + marcha)) return c;
+            int marcha = BaldosaPisadaAntes(v.Rastro, i, v.Pasillo, v.AlEmpezar.Count, v.ZonaDeLaCarga);
+            if (PendienteAlEmpezar(v, marcha) is { } c) return c;
         }
 
         return null;
     }
 
+    private static BaldosaEnMarcha? PendienteAlEmpezar(LoQueVeElAndador v, int marcha)
+    {
+        if (marcha < 0 || marcha >= v.AlEmpezar.Count) return null;
+        var c = v.AlEmpezar[marcha];
+        return c.Casilla.CurioPendiente && !v.Pasadas.Contains(v.Pasillo + ":" + marcha) ? c : null;
+    }
+
     /// <summary>La baldosa de marcha del pasillo <paramref name="pasillo"/> (de <paramref name="n"/> baldosas) que el grupo
     /// acababa de pisar segun el registro cuando salio el botin <paramref name="botin"/>, o -1 si el botin no sigue a una pisada
-    /// en ese pasillo.</summary>
-    private static int BaldosaPisadaAntes(IReadOnlyList<Suceso> rastro, int botin, string pasillo, int n)
+    /// en ese pasillo. La zona de la pisada: el ultimo `move to area` antes de ella o, si antes llega una carga de la campana,
+    /// <paramref name="zonaDeLaCarga"/>.</summary>
+    private static int BaldosaPisadaAntes(IReadOnlyList<Suceso> rastro, int botin, string pasillo, int n, string zonaDeLaCarga)
     {
         for (int j = botin - 1; j >= 0; j--)
         {
@@ -357,8 +373,12 @@ public sealed class MapaDeMazmorra
             if (s.Tipo != TipoSuceso.Baldosa || !int.TryParse(s["baldosa"], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out int marcha))
                 return -1;                                                   // un combate, una carga, una puerta: no es un robo
             for (int k = j - 1; k >= 0; k--)
+            {
                 if (rastro[k].Tipo == TipoSuceso.Zona) return rastro[k]["zona"] == pasillo ? marcha : -1;
-            return -1;                                                       // sin saber en que zona: nada
+                if (rastro[k].EsCargaDeCampana) return zonaDeLaCarga == pasillo ? marcha : -1;   // [A-1] sin `move to area` desde la carga
+            }
+
+            return -1;   // nada dice la zona (el rastro del andador empieza en una carga o lleva delante su ultima marca): no se adivina
         }
 
         return -1;

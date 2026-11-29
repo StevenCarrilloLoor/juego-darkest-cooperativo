@@ -35,8 +35,7 @@ public sealed partial class JuegoEnMarcha
     private int _ordenesDeMazmorra;
     private string _origen = "", _destino = "";
     private readonly HashSet<string> _curiosPasados = new(StringComparer.Ordinal);
-    private readonly List<Suceso> _rastro = new();                  // sucesos de mazmorra del registro (bajo _cerrojo)
-    private long _rastroBase;                                       // indice absoluto del primero de _rastro
+    private readonly RastroDeMazmorra _rastro = new();              // sucesos de mazmorra del registro (bajo _cerrojo)
     private string _zonaVista = "";                                 // ultima `move to area` desde la ultima carga
     private int _entradaDeZona = -1;                                // su `tile N` (por que extremo se entro al pasillo)
     private long _finDeCombateMs;
@@ -88,24 +87,20 @@ public sealed partial class JuegoEnMarcha
                 break;
         }
 
-        if (EntraEnElRastro(s)) AlRastro(s);
+        if (EntraEnElRastro(s)) _rastro.Anadir(s);
     }
 
     /// <summary>¿Guarda el rastro de mazmorra este suceso del registro? (las tiradas de azar solo se cuentan). [H4c] La acampada
     /// empieza con `OnPanelChanged()` (la narracion `camp` no es firme) y el grupo se levanta con un bloque `[CB] RERANK-POS`
-    /// [MEDIDO 2026-10-16]. Publica para que las pruebas armen el rastro como el andador.</summary>
+    /// [MEDIDO 2026-10-16]. Publica para que las pruebas armen el rastro como el andador. [28-nov-2026] Tambien la CARGA de la
+    /// campana (`as_load_campaign`): es un corte para la zona de una pisada (al cargar con el grupo en un pasillo el juego no
+    /// escribe `move to area`; <see cref="MapaDeMazmorra.CurioRobada"/>).</summary>
     public static bool EntraEnElRastro(Suceso s) =>
-        !s.EsTiradaDeAzar && (s.Tipo == TipoSuceso.PosicionActor
+        !s.EsTiradaDeAzar && (s.Tipo == TipoSuceso.PosicionActor || s.EsCargaDeCampana
             || s.Tipo == TipoSuceso.Otro && s.Linea.Contains("DungeonController: OnPanelChanged", StringComparison.Ordinal)
             || s.Tipo is TipoSuceso.Zona or TipoSuceso.Baldosa or TipoSuceso.Puerta or TipoSuceso.InicioCombate or TipoSuceso.Narracion
                 or TipoSuceso.Botin or TipoSuceso.EntradaActiva or TipoSuceso.MonstruosDerrotados
             || s.Tipo == TipoSuceso.CambioEstadoCombate && s["a"] == "bs_none");
-
-    private void AlRastro(Suceso s)
-    {
-        _rastro.Add(s);
-        if (_rastro.Count > 4000) { _rastro.RemoveRange(0, 2000); _rastroBase += 2000; }
-    }
 
     /// <summary>[H4c] Cuantas tiradas de azar lleva el registro (para saber si una tecla hizo algo que no deja linea).</summary>
     private long Tiradas()
@@ -117,30 +112,20 @@ public sealed partial class JuegoEnMarcha
     private long Marca()
     {
         Situacion();
-        lock (_cerrojo) return _rastroBase + _rastro.Count;
+        lock (_cerrojo) return _rastro.Marca;
     }
 
-    /// <summary>[28-nov-2026] Todo el rastro guardado (con lo de ANTES de <paramref name="marca"/>: donde piso el grupo por ultima
-    /// vez puede ser de antes de echar a andar), el indice en el del primer suceso desde <paramref name="marca"/> y la marca
-    /// de hasta donde llega (para seguir desde ahi). De una vez, bajo el cerrojo.</summary>
+    /// <summary>[28-nov-2026] <see cref="RastroDeMazmorra.Copia"/> de una vez, bajo el cerrojo.</summary>
     private (List<Suceso> Rastro, int Primero, long Hasta) RastroDesde(long marca)
     {
         Situacion();
-        lock (_cerrojo)
-        {
-            var copia = new List<Suceso>(_rastro);
-            return (copia, (int)Math.Clamp(marca - _rastroBase, 0, copia.Count), _rastroBase + copia.Count);
-        }
+        lock (_cerrojo) return _rastro.Copia(marca);
     }
 
     private List<Suceso> Desde(long marca)
     {
         Situacion();
-        lock (_cerrojo)
-        {
-            int desde = (int)Math.Max(0, marca - _rastroBase);
-            return desde >= _rastro.Count ? new List<Suceso>() : _rastro.GetRange(desde, _rastro.Count - desde);
-        }
+        lock (_cerrojo) return _rastro.Desde(marca);
     }
 
     private static bool EsCorte(Suceso s) =>
@@ -207,7 +192,7 @@ public sealed partial class JuegoEnMarcha
     private bool EsObstaculoAqui(MapaDeMazmorra? mapa, string zona)
     {
         lock (_cerrojo)
-            if (_rastro.Skip(Math.Max(0, _rastro.Count - 8)).Any(s => s.Tipo == TipoSuceso.Narracion && s["tipo"].StartsWith("obstacle", StringComparison.Ordinal)))
+            if (_rastro.Ultimos(8).Any(s => s.Tipo == TipoSuceso.Narracion && s["tipo"].StartsWith("obstacle", StringComparison.Ordinal)))
                 return true;
         if (mapa is null || !zona.StartsWith("co", StringComparison.Ordinal) || !mapa.Pasillos.ContainsKey(zona)) return false;
         double x = Ops.XDelGrupo() ?? 0;
@@ -866,6 +851,13 @@ public sealed partial class JuegoEnMarcha
         long marcaRobo = Marca();
         var alEmpezar = Mapa();                                          // [28-nov] lo que se sabia al echar a andar
         bool HayBotinNuevo() => Desde(marcaRobo).Any(e => e.Tipo == TipoSuceso.Botin);
+        // [28-nov-2026] Lo que el andador mira para decidir sobre un robo: el registro y la partida de al empezar (la X y la
+        // partida de ahora solo van para las trazas). La zona de la carga sale de esa misma partida (A-1).
+        LoQueVeElAndador LoQueVe(MapaDeMazmorra ahora, string zona, (List<Suceso> Rastro, int Primero, long Hasta) r) =>
+            new(r.Rastro, r.Primero, zona,
+                alEmpezar is not null && alEmpezar.Pasillos.ContainsKey(zona) ? alEmpezar.CasillasEnMarcha(zona, OrigenDelPasillo(alEmpezar, zona)) : [],
+                ahora.CasillasEnMarcha(zona, OrigenDelPasillo(ahora, zona)), Ops.XDelGrupo() ?? 0, _curiosPasados)
+            { ZonaDeLaCarga = alEmpezar?.Zona ?? "" };
         while (reloj.ElapsedMilliseconds < plazoMs)
         {
             var s = Situacion();
@@ -887,16 +879,13 @@ public sealed partial class JuegoEnMarcha
             // los dos juegos) justo tras pisar una baldosa es ese robo. [28-nov-2026] Cual se gasta sale SOLO del registro (la
             // baldosa pisada) y de la partida de al echar a andar (`alEmpezar`, igualada por la barrera): con la partida y la X
             // del momento, con dos curiosidades contiguas cada juego podia gastar una (MapaDeMazmorra.CurioRobada). Lo demas
-            // (esperar el rotulo) sigue igual.
+            // (esperar el rotulo) sigue igual. [28-nov-2026, A-1] Nada mas cargar la partida en un pasillo (tras relanzar el juego)
+            // el registro no dice `move to area`: la zona de la pisada es la de la carga (LoQueVeElAndador.ZonaDeLaCarga).
             if (HayBotinNuevo())
             {
-                var (rastro, primero, mirado) = RastroDesde(marcaRobo);
-                marcaRobo = mirado;
-                var antes = alEmpezar is not null && alEmpezar.Pasillos.ContainsKey(zona)
-                    ? alEmpezar.CasillasEnMarcha(zona, OrigenDelPasillo(alEmpezar, zona)) : [];
-                var ve = new LoQueVeElAndador(rastro, primero, zona, antes, mapa.CasillasEnMarcha(zona, OrigenDelPasillo(mapa, zona)),
-                    Ops.XDelGrupo() ?? 0, _curiosPasados);
-                if (MapaDeMazmorra.CurioRobada(ve) is { } robada)
+                var mirado = RastroDesde(marcaRobo);
+                marcaRobo = mirado.Hasta;
+                if (MapaDeMazmorra.CurioRobada(LoQueVe(mapa, zona, mirado)) is { } robada)
                 {
                     _curiosPasados.Add(zona + ":" + robada.Marcha);
                     relato.Add($"robo de un cleptomano en {zona} baldosa {robada.Marcha} (botin en el registro sin abrirla): curiosidad gastada");

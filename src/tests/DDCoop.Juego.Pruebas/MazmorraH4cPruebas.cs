@@ -271,6 +271,144 @@ public class MazmorraH4cPruebas
         Assert.Null(MapaDeMazmorra.CurioRobada(Ve(enSala)));
     }
 
+    // ---- [28-nov-2026, A-1 de la revision en limpio] el robo nada mas CARGAR la partida en un pasillo -----------------------
+
+    /// <summary>Lineas COPIADAS del registro del juego de Ana (P) en la pasada `e2e_h4b -Plan trampa` de la revision en limpio
+    /// (28-nov-2026 20:38, el primer juego de esa pasada; las de Beto (Q), iguales salvo la cifra de `LoadProfile()`): el juego
+    /// recien lanzado CARGA la partida `estados\medir-coPQ-trampa-vista` (grupo en coPQ baldosa 0, viniendo de rooP); al cargar
+    /// con el grupo en un pasillo el juego NO escribe `move to area` (solo `Moved onto areatile`: 136 de 136 cargas en pasillo
+    /// de los registros de `herramientas\`); un cleptomano saquea la curiosidad de la marcha 1 sin que nadie la abra. Son TODAS
+    /// las lineas de ese proceso que entran en el rastro hasta el botin (sin las tiradas). Igual en las cuatro `e2e_h4b -Plan
+    /// trampa -Solo` del 16-oct (`app-P.log` 77-846).</summary>
+    private static readonly string[] RoboNadaMasCargar =
+    [
+        "[2026-11-28 20:38:14] [INFO] [General] as_load_campaign - LoadProfile() 0.062737",
+        "[2026-11-28 20:38:24] [INFO] [General] Narration: entry type: quest_start audio event type: /vo/neutral/crypts_explore ",
+        "[2026-11-28 20:38:24] [INFO] [General] DungeonController: m_IsInputActive=1",
+        "[2026-11-28 20:38:27] [INFO] [General] Moved onto areatile 1",
+        "[2026-11-28 20:38:32] [INFO] [General] Loot: Rolled ItemEntry:1 supply-bandage in LootTable:S",
+        "[2026-11-28 20:38:32] [INFO] [General] Loot: Rolled TableEntry:C in LootTable:B",
+        "[2026-11-28 20:38:32] [INFO] [General] Loot: Rolled ItemEntry:25 gold- in LootTable:C",
+        "[2026-11-28 20:38:32] [INFO] [General] Loot: Rolled TableEntry:C in LootTable:B",
+        "[2026-11-28 20:38:32] [INFO] [General] Loot: Rolled ItemEntry:100 gold- in LootTable:C",
+        "[2026-11-28 20:38:32] [INFO] [General] Narration: entry type: loot audio event type: /vo/good/loot_first_06 ",
+    ];
+
+    // coPQ entrando por rooP, segun la partida de ese estado (leida con PartidaEnDisco.Mapa): curiosidad sin usar en la marcha 1
+    // (la misma que se roba en la marcha 4 entrando por rooQ) y pinchos vistos en la 2.
+    private static readonly CasillaDeMapa Pinchos = new(3, -11, 10.5, 3, 0, 1747513427u, 0, 2);
+
+    private static BaldosaEnMarcha[] DesdeRooP() => Marcha(Nada, Curio, Pinchos, Nada, Nada, Nada);
+
+    /// <summary>Tras relanzar el juego con el grupo en un pasillo (reparacion, trasplante, partida instalada) el rastro empieza en
+    /// la carga y no hay ningun `move to area`: la zona de la pisada es la de la CARGA, que sale de la partida leida al empezar a
+    /// andar (igual en los dos juegos). Con el codigo de ae77ed0 este robo no se reconocia (la pisada «sin saber en que zona») y
+    /// los dos andadores se paraban ante la curiosidad ya robada, decidiendo con la partida del momento.</summary>
+    [Fact]
+    public void Un_robo_nada_mas_cargar_la_partida_en_un_pasillo_se_reconoce_por_la_zona_de_la_carga()
+    {
+        var rastro = Rastro(RoboNadaMasCargar);
+        int primerBotin = rastro.FindIndex(s => s.Tipo == TipoSuceso.Botin);
+        var ninguna = new HashSet<string>();
+        // Ana ya escribio el robo en su partida (la 1 a `content` 0) y Beto aun no; cada uno ve al grupo en una X algo distinta.
+        var ana = new LoQueVeElAndador(rastro, primerBotin, "coPQ", DesdeRooP(), Marcha(Nada, Usada, Pinchos, Nada, Nada, Nada), 400, ninguna)
+            { ZonaDeLaCarga = "coPQ" };
+        var beto = ana with { Ahora = DesdeRooP(), X = 455 };
+
+        Assert.Equal(1, MapaDeMazmorra.CurioRobada(ana)?.Marcha);
+        Assert.Equal(1, MapaDeMazmorra.CurioRobada(beto)?.Marcha);
+        Assert.Equal(1, MapaDeMazmorra.CurioRobada(ana with { PrimeroNuevo = 0 })?.Marcha);                   // mirado desde antes: igual
+        Assert.Null(MapaDeMazmorra.CurioRobada(ana with { Pasadas = new HashSet<string> { "coPQ:1" } }));      // ya pasada
+        Assert.Null(MapaDeMazmorra.CurioRobada(ana with { AlEmpezar = Marcha(Nada, Usada, Pinchos, Nada, Nada, Nada) }));   // ya usada al empezar
+        // La zona de la carga es la que decide (no se da por supuesto que es el pasillo de ahora):
+        Assert.Null(MapaDeMazmorra.CurioRobada(ana with { ZonaDeLaCarga = "coKP" }));                          // (de pega) cargo en otro pasillo
+        Assert.Null(MapaDeMazmorra.CurioRobada(ana with { ZonaDeLaCarga = "" }));                              // sin partida al empezar: no se sabe
+        // El botin que el juego reparte nada mas cargar (tras `m_IsInputActive=1`, sin pisar nada) sigue sin ser un robo.
+        var sinPisar = Rastro([.. RoboNadaMasCargar.Take(3), .. RoboNadaMasCargar.Skip(4)]);
+        Assert.Null(MapaDeMazmorra.CurioRobada(ana with { Rastro = sinPisar, PrimeroNuevo = 0 }));
+    }
+
+    /// <summary>Una carga es un CORTE: la zona de una pisada es la del ultimo `move to area` desde la ultima carga (como la zona del
+    /// registro, `_zonaVista`, que se olvida en `as_load_campaign`), o la de la carga si no hubo ninguno. Lo de antes de recargar
+    /// (aqui, de pega, otro pasillo) no cuenta. Y sin nada que diga la zona (ni carga ni `move to area`) no se adivina.</summary>
+    [Fact]
+    public void Tras_cargar_otra_vez_la_zona_de_antes_de_la_carga_no_cuenta_y_sin_ninguna_no_se_adivina()
+    {
+        var ninguna = new HashSet<string>();
+        var antesDeRecargar = Rastro([
+            "[2026-11-28 20:30:00] [INFO] [General] move to area 'coKP', tile 0",
+            "[2026-11-28 20:30:02] [INFO] [General] Moved onto areatile 1",
+            .. RoboNadaMasCargar]);
+        var ve = new LoQueVeElAndador(antesDeRecargar, 0, "coPQ", DesdeRooP(), DesdeRooP(), 400, ninguna) { ZonaDeLaCarga = "coPQ" };
+        Assert.Equal(1, MapaDeMazmorra.CurioRobada(ve)?.Marcha);
+
+        // Recargada la misma partida dentro del mismo pasillo: igual.
+        var mismoPasillo = Rastro(["[2026-11-28 20:30:00] [INFO] [General] move to area 'coPQ', tile 5", .. RoboNadaMasCargar]);
+        Assert.Equal(1, MapaDeMazmorra.CurioRobada(ve with { Rastro = mismoPasillo })?.Marcha);
+
+        // Un `move to area` DESPUES de la carga manda sobre la zona de la carga.
+        var trasCargar = Rastro([.. RoboNadaMasCargar.Take(3), "[2026-11-28 20:38:25] [INFO] [General] move to area 'coKP', tile 0", .. RoboNadaMasCargar.Skip(3)]);
+        Assert.Null(MapaDeMazmorra.CurioRobada(ve with { Rastro = trasCargar }));
+
+        // Ni carga ni `move to area` en todo el rastro: no se sabe en que zona se piso.
+        var sinZona = Rastro(RoboNadaMasCargar.Skip(1));
+        Assert.Null(MapaDeMazmorra.CurioRobada(ve with { Rastro = sinZona }));
+    }
+
+    /// <summary>Lineas de RELLENO COPIADAS de un combate del registro (rooQ, 28-nov-2026 20:39:41, `app-P.log` de
+    /// `20261128-203710-trampa-derivar`): cada turno de combate deja un bloque de `[CB] RERANK-POS`, que entra en el rastro.</summary>
+    private static readonly string[] Relleno =
+    [
+        "[2026-11-28 20:39:41] [INFO] [General] [CB] RERANK-POS guid=1 (crusader) spacingIndex=0 rank=0x1 pos=1 curX=780.0 -> targetX=780.0 tween=0",
+        "[2026-11-28 20:39:41] [INFO] [General] [CB] RERANK-POS guid=8 (vestal) spacingIndex=1 rank=0x2 pos=2 curX=626.0 -> targetX=626.0 tween=0",
+        "[2026-11-28 20:39:41] [INFO] [General] [CB] RERANK-POS guid=2 (highwayman) spacingIndex=2 rank=0x4 pos=3 curX=472.0 -> targetX=472.0 tween=0",
+        "[2026-11-28 20:39:41] [INFO] [General] [CB] RERANK-POS guid=7 (plague_doctor) spacingIndex=3 rank=0x8 pos=4 curX=318.0 -> targetX=318.0 tween=0",
+    ];
+
+    private static void Anadir(RastroDeMazmorra r, IEnumerable<string> lineas)
+    {
+        foreach (var s in lineas.Select(RegistroDelJuego.Clasificar).Where(JuegoEnMarcha.EntraEnElRastro)) r.Anadir(s);
+    }
+
+    /// <summary>El rastro del andador se recorta por delante (con mas de 4000 sucesos quita los 2000 primeros). «No hay `move to
+    /// area` en el rastro» solo significaria «desde la carga» si no se hubiera recortado: al recortar se guarda la ULTIMA marca de
+    /// zona de lo quitado (una carga o un `move to area`) y va delante en la copia que mira el andador.</summary>
+    [Fact]
+    public void El_recorte_del_rastro_no_pierde_la_zona_de_la_pisada()
+    {
+        var ninguna = new HashSet<string>();
+        // 1) Con el tope de verdad: cargar en coPQ, mas de 4000 sucesos de relleno sin salir del pasillo, pisar la 1 y el robo.
+        var r = new RastroDeMazmorra();
+        Anadir(r, RoboNadaMasCargar.Take(3));
+        for (int k = 0; k < 1100; k++) Anadir(r, Relleno);                         // 4400 sucesos: un recorte
+        long marca = r.Marca;
+        Anadir(r, RoboNadaMasCargar.Skip(3));
+        int nuevos = Rastro(RoboNadaMasCargar.Skip(3)).Count;                     // la pisada, los botines y la narracion
+        Assert.Equal(marca + nuevos, r.Marca);
+        Assert.Equal(nuevos, r.Desde(marca).Count);
+        var (rastro, primero, hasta) = r.Copia(marca);
+        Assert.Equal(r.Marca, hasta);
+        Assert.Equal(TipoSuceso.Baldosa, rastro[primero].Tipo);                     // el primero desde la marca es la pisada
+        Assert.True(rastro.Count <= 4001);
+        var ve = new LoQueVeElAndador(rastro, primero, "coPQ", DesdeRooP(), DesdeRooP(), 400, ninguna) { ZonaDeLaCarga = "coPQ" };
+        Assert.Equal(1, MapaDeMazmorra.CurioRobada(ve)?.Marcha);
+
+        // 2) Tope pequeno: entrar en coPQ por rooQ (`move to area ... tile 0`), recortes, pisar la 4 y el robo (lineas de RoboDeVerdad).
+        var corto = new RastroDeMazmorra(tope: 10, recorte: 5);
+        Anadir(corto, RoboNadaMasCargar.Take(3));
+        Anadir(corto, RoboDeVerdad.Take(1));                                        // move to area 'coPQ', tile 0 (manda sobre la carga)
+        for (int k = 0; k < 6; k++) Anadir(corto, Relleno);
+        long m2 = corto.Marca;
+        Anadir(corto, RoboDeVerdad.Skip(5));                                        // Moved onto areatile 4 y el botin
+        var (rastro2, primero2, _) = corto.Copia(m2);
+        Assert.Equal(TipoSuceso.Zona, rastro2[0].Tipo);                             // la marca de zona de lo recortado va delante
+        var robada = MapaDeMazmorra.CurioRobada(new LoQueVeElAndador(rastro2, primero2, "coPQ", Marcha(Nada, Nada, Nada, Nada, Curio, Nada),
+            Marcha(Nada, Nada, Nada, Nada, Curio, Nada), 2900, ninguna) { ZonaDeLaCarga = "rooP" });
+        Assert.Equal(4, robada?.Marcha);
+        // Lo de antes de la marca no se vuelve a mirar como nuevo.
+        Assert.All(rastro2.Take(primero2), s => Assert.NotEqual(TipoSuceso.Botin, s.Tipo));
+    }
+
     [Fact]
     public void La_acampada_tiene_sus_raciones_su_descanso_y_cuatro_heroes_junto_al_fuego()
     {
