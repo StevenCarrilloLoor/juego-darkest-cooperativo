@@ -3,9 +3,8 @@ e2e_h4b.ps1 - PRUEBA DE ACEPTACION del paquete H4c: LA MISION MEDIANA COOPERATIV
 duenos, objeto fuera de combate, trampa, hambre si salta, volver atras, andar hasta una baldosa, puerta, antorcha).
 
 Que hace (una orden; cada pasada la lleva el conductor de e2e_h3 con --modo mision --plan media: Conductor\MisionMedia.cs):
-  Ana  (anfitrion, J1, LIDER) = demonio + juego P con el estado herramientas\e2e_h4\estados
-uinas-media-entrada (Ruinas,
-       explorar, MEDIANA, recien embarcada: sala de entrada rooK, una lena);
+  Ana  (anfitrion, J1, LIDER) = demonio + juego P con el estado herramientas\e2e_h4\estados\ruinas-media-entrada
+       (Ruinas, explorar, MEDIANA, recien embarcada: sala de entrada rooK, una lena);
   Beto (unirse,   J2)         = demonio + juego Q con OTRA partida (pueblo-semana1): le llega la de Ana por trasplante.
   Reparto J1 = H1 y H2, J2 = H7 y H8; token de lider J1. Ruta: rooK -> coKP (saco: VOLVER ATRAS a rooK y otra vez; el
   saco a mano) -> rooP (ACAMPAR: cada habilidad la decide el DUENO de su heroe por SU consola; DESCANSO; emboscada si
@@ -28,7 +27,7 @@ Opciones: como e2e_h4.ps1 (-Pasadas, -Fallo, -EnOrden (3; con -Plan trampa, 2: v
   (la de la trampa), no en la 3: desde el arreglo A-1 del robo la lider da 4 ordenes (IrASala, Trampa, Botin, Retirar) y no
   5; provocada en la 3 (Botin coger), la reparacion recargaba justo antes de la retirada y la comprobacion (b) no tenia nada
   que comparar tras la ultima carga ("0 de 0": FALLO de la prueba, no del producto). En la 2, tras reparar quedan el combate
-  de rooQ, el botin y la retirada (525/525 tiradas y 1225/1225 sucesos el 28-nov). (b) sigue exigiendo mas de 0. Con
+  de rooQ, el botin y la retirada (525/525 tiradas y 1225/1225 sucesos el 29-nov a las 00:02). (b) sigue exigiendo mas de 0. Con
   -EnOrden explicito manda el que se de. Sale con 0 si TODAS las pasadas dan BIEN. Cada pasada deja su carpeta en
   herramientas\e2e_h4\ejecuciones\<fecha>-<plan>-<fallo|solo>. Este fichero va en ASCII a proposito (PowerShell 5.1 lee
   mal los acentos sin marca BOM).

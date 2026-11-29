@@ -466,7 +466,8 @@ public class MazmorraH4cPruebas
     }
 
     /// <summary>Sin la partida de al empezar a andar no hay robo ni robo por llegar, y nada se rompe: si <c>Avanzar</c> no pudo
-    /// leerla (o no tiene ese pasillo) pasa sus baldosas VACIAS y la zona de la carga vacia, y la pisada que reconoce el registro
+    /// leerla pasa sus baldosas VACIAS y la zona de la carga vacia (si la leyo pero no tiene ese pasillo, las baldosas van vacias
+    /// y la zona de la carga es la de esa partida: con las baldosas vacias tampoco sale nada pendiente), y la pisada que reconoce el registro
     /// (la 4 de <c>RoboDeVerdad</c>) no se busca en una lista sin baldosas. Tampoco se decide con la partida de ahora, aunque en
     /// ella la curiosidad siga pendiente.</summary>
     [Fact]
