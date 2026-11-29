@@ -66,6 +66,7 @@ namespace DDCoop.Lanzador
         private readonly TextoSuelto _textoListo;
         private readonly TextoSuelto _resumenListo;
         private readonly TextoSuelto _progreso;
+        private readonly TextoSuelto _avisoDeCierre;
         private readonly BotonLienzo _enlace;
         private readonly BotonLienzo _accion;
         private readonly BotonLienzo _cerrar;
@@ -79,6 +80,11 @@ namespace DDCoop.Lanzador
         private readonly System.Windows.Forms.Timer _reloj;
         private volatile bool _ocupado;
         private bool _avisadoDeQueNoSeCierra;
+        private bool _avisoALaVista;   // [29-nov-2026] se intento cerrar mientras instala: el aviso se ve hasta que acaba (Ocupado(false))
+
+        /// <summary>Lo que dice la ventana (no el trabajo) si se intenta cerrar mientras instala; va a la lista y al registro como una
+        /// linea «paso:» mas (las pruebas la buscan tal cual) y, ademas, se ve entera en su recuadro hasta que se pueda cerrar.</summary>
+        private const string AvisoDeNoCerrar = "   (Espera, no la cierres todavía: estoy instalando el cooperativo y quedaría a medias. Esta ventana se podrá cerrar en cuanto acabe.)";
 
         /// <summary>El codigo con el que sale el programa: 1 hasta que el trabajo diga otra cosa.</summary>
         public int CodigoDeSalida = 1;
@@ -149,7 +155,12 @@ namespace DDCoop.Lanzador
             _resumenListo = new TextoSuelto();
             _resumenListo.ConMarca = true;
             _resumenListo.Visible = false;
-            _cuerpo.Controls.AddRange(new Control[] { _emblema, _titular, _indicacion, _tarjeta, _detalle, _textoListo, _resumenListo });
+            _avisoDeCierre = new TextoSuelto();
+            _avisoDeCierre.ConCaja = true;
+            _avisoDeCierre.ColorDe = delegate(Paleta p) { return p.Texto; };
+            _avisoDeCierre.Interlineado = 1.45f;
+            _avisoDeCierre.Visible = false;
+            _cuerpo.Controls.AddRange(new Control[] { _emblema, _titular, _indicacion, _avisoDeCierre, _tarjeta, _detalle, _textoListo, _resumenListo });
 
             _enlace = new BotonLienzo(ClaseDeBoton.Enlace);
             _enlace.Text = "Ver detalles";
@@ -247,7 +258,7 @@ namespace DDCoop.Lanzador
 
         private IEnumerable<IPieza> Piezas()
         {
-            return new IPieza[] { _barra, _emblema, _titular, _indicacion, _tarjeta, _detalle, _textoListo, _resumenListo, _enlace, _progreso, _cerrar, _accion };
+            return new IPieza[] { _barra, _emblema, _titular, _indicacion, _avisoDeCierre, _tarjeta, _detalle, _textoListo, _resumenListo, _enlace, _progreso, _cerrar, _accion };
         }
 
         private void AplicarPaleta(bool rehacer)
@@ -260,6 +271,7 @@ namespace DDCoop.Lanzador
             _textoListo.Fuente = _letras.Listo;
             _resumenListo.Fuente = _letras.Tenue;
             _progreso.Fuente = _letras.Tenue;
+            _avisoDeCierre.Fuente = _letras.Cuerpo;
             foreach (var p in Piezas()) p.Aplicar(_paleta, _letras);
             _tarjeta.BarraConRayas = !AnimacionesDeWindows();
             if (rehacer)
@@ -477,6 +489,7 @@ namespace DDCoop.Lanzador
 
             bool conTarjeta = _aspecto == Aspecto.Trabajando || _aspecto == Aspecto.Informe;
             _indicacion.Visible = _indicacion.Text.Length > 0 && !_verDetalles;
+            _avisoDeCierre.Visible = _avisoALaVista && !_terminado && !_verDetalles && _avisoDeCierre.Text.Length > 0;
             _tarjeta.Visible = conTarjeta && filas.Count > 0 && !_verDetalles;
             _detalle.Visible = _verDetalles;
             _textoListo.Visible = listo && _textoListo.Text.Length > 0;
@@ -504,6 +517,10 @@ namespace DDCoop.Lanzador
         private void Maquetar()
         {
             if (_letras == null || _maquetando || _barra == null) return;
+            // [29-nov-2026] Minimizada, WinForms da 0 de ancho: maquetar con eso «crecia» la ventana a 0 x algo y Windows lo guardaba
+            // como su tamano al restaurarla (volvia de 2 px de ancho: defecto grave del revisor). Minimizada no se maqueta; al volver,
+            // OnResize lo hace con el tamano de verdad (tambien lo que llego mientras estaba minimizada).
+            if (WindowState == FormWindowState.Minimized || ClientSize.Width <= 0 || ClientSize.Height <= 0) return;
             _maquetando = true;
             try
             {
@@ -742,6 +759,14 @@ namespace DDCoop.Lanzador
                 y += h;
             }
 
+            if (_avisoDeCierre.Visible)
+            {
+                y += hueco;
+                int h = _avisoDeCierre.Medir(ancho).Height;
+                _avisoDeCierre.Bounds = new Rectangle(x, y + dy, ancho, h + 1);
+                y += h;
+            }
+
             if (_tarjeta.Visible)
             {
                 y += hueco;
@@ -787,6 +812,9 @@ namespace DDCoop.Lanzador
             EnLaVentana("indicación: ", texto, delegate
             {
                 _indicacion.Text = texto;
+                // [29-nov-2026] Lo que tiene que hacer la persona se ve aunque estuviera mirando «Ver detalles» (defecto del revisor:
+                // con los detalles abiertos, el fallo acababa sin explicacion a la vista). Los puede volver a abrir.
+                if (!string.IsNullOrEmpty(texto)) _verDetalles = false;
                 Actualizar();
                 BeginInvoke((MethodInvoker)AlFinalDeLaLista);
             });
@@ -815,6 +843,8 @@ namespace DDCoop.Lanzador
                 CodigoDeSalida = codigo;
                 _terminado = true;
                 _cerrarSola = cerrarSola;
+                _verDetalles = false;   // [29-nov-2026] al terminar, el estado final (la explicacion, el boton) a la vista
+                _avisoALaVista = false;
                 Actualizar();
                 AcceptButton = _accion.Visible ? _accion : _cerrar;
                 if (!_op.FueraDePantalla)
@@ -844,11 +874,22 @@ namespace DDCoop.Lanzador
             _ocupado = ocupado;
             if (ocupado) _avisadoDeQueNoSeCierra = false;
             _registro.Anotar("# ocupado=" + (ocupado ? "si" : "no"));
+            // [29-nov-2026] Ya se puede cerrar: se quita el aviso de «no la cierres» (si se llego a ensenar).
+            if (!ocupado && IsHandleCreated)
+                EnLaVentana(delegate
+                {
+                    if (!_avisoALaVista) return;
+                    _avisoALaVista = false;
+                    Actualizar();
+                });
         }
 
-        /// <summary>[20-oct-2026] Mientras instala, la «✕» (y Alt+F4, y «Cerrar», que ademas no se ve) no cierran: se dice en la lista y
-        /// se sigue. Un apagado de Windows o el Administrador de tareas si cierran (no se le puede negar a Windows; lo que quede a medias
-        /// se repite la proxima vez sin borrar nada).</summary>
+        /// <summary>[20-oct-2026] Mientras instala, la «✕» (y Alt+F4, y «Cerrar», que ademas no se ve) no cierran: se dice y se sigue. Un
+        /// apagado de Windows o el Administrador de tareas si cierran (no se le puede negar a Windows; lo que quede a medias se repite la
+        /// proxima vez sin borrar nada). [29-nov-2026] El aviso va a la lista y al registro UNA vez (como antes) y, ademas, se ve ENTERO
+        /// en su recuadro, encima de la tarjeta, hasta que acaba de instalar; no va a la tarjeta (que sigue con la ultima linea del
+        /// trabajo). Cada intento vuelve a la vista principal y lo pone a la vista (defecto del revisor: en la tarjeta salia recortado y
+        /// la linea siguiente del trabajo lo borraba).</summary>
         protected override void OnFormClosing(FormClosingEventArgs e)
         {
             if (_ocupado && e.CloseReason == CloseReason.UserClosing)
@@ -858,8 +899,18 @@ namespace DDCoop.Lanzador
                 if (!_avisadoDeQueNoSeCierra)
                 {
                     _avisadoDeQueNoSeCierra = true;
-                    Decir("   (Espera, no la cierres todavía: estoy instalando el cooperativo y quedaría a medias. Esta ventana se podrá cerrar en cuanto acabe.)");
+                    EnLaVentana("paso: ", AvisoDeNoCerrar, delegate
+                    {
+                        _detalle.Lista.AppendText(AvisoDeNoCerrar + "\r\n");
+                        _avisoDeCierre.Text = AvisoDeNoCerrar.Trim();
+                        AlFinalDeLaLista();
+                    });
                 }
+
+                _avisoALaVista = true;
+                _verDetalles = false;
+                Actualizar();
+                if (_avisoDeCierre.Visible) _cuerpo.ScrollControlIntoView(_avisoDeCierre);
             }
 
             base.OnFormClosing(e);

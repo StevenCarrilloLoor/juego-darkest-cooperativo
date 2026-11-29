@@ -3,8 +3,10 @@
 //   - el titular y la indicacion son Label (clase STATIC) con su texto ENTERO en Text, como antes: la prueba busca un hijo visible
 //     con ese texto y, si no hay indicacion, que no se vea ningun STATIC con otro texto;
 //   - los botones son Button (clase BUTTON) con su texto en Text; la «✕» de la barra no lleva texto (su nombre accesible es «Cerrar»);
-//   - lo que la ventana SACA de la lista de pasos (la tarjeta, «Paso N de 5», el texto del estado Listo) son controles propios (no
-//     STATIC): solo ensenan lineas que ya estan en el registro, o el numero de paso.
+//   - lo que la ventana SACA de la lista de pasos (la tarjeta, «Paso N de 5», el texto del estado Listo, el aviso de «no la cierres»)
+//     son controles propios (no STATIC): solo ensenan lineas que ya estan en el registro, o el numero de paso. [29-nov-2026] Cada uno
+//     lleva en su Text (WM_GETTEXT) lo que ensena, ENTERO aunque en pantalla vaya recortado con «…»: la tarjeta, cada paso «N. Nombre»
+//     y su ultima linea separados por CRLF. Las pruebas comparan todo lo visible con el registro (herramientas\lanzador\Probador\LoQueSeVe.cs).
 using System;
 using System.Collections.Generic;
 using System.Drawing;
@@ -176,8 +178,8 @@ namespace DDCoop.Lanzador
         }
     }
 
-    /// <summary>Un texto que la ventana saca de la lista de pasos (no es STATIC): «Paso 4 de 5», la linea del estado Listo o
-    /// «Los 5 pasos están bien» (con la marca de hecho delante).</summary>
+    /// <summary>Un texto que la ventana saca de la lista de pasos (no es STATIC): «Paso 4 de 5», la linea del estado Listo,
+    /// «Los 5 pasos están bien» (con la marca de hecho delante) o, en un recuadro, el aviso de «no la cierres» (ConCaja).</summary>
     internal sealed class TextoSuelto : Control, IPieza
     {
         private Paleta _p;
@@ -185,8 +187,12 @@ namespace DDCoop.Lanzador
         public Func<Paleta, Color> ColorDe;
         public HorizontalAlignment Alineacion = HorizontalAlignment.Left;
         public bool ConMarca;
+        public bool ConCaja;         // [29-nov-2026] en un recuadro (fondo de tarjeta, borde oro apagado) a todo lo ancho, con relleno
         public float Interlineado;   // multiplica el tamano de la letra (1,45 = el del lienzo); 0 = el de la letra
         private Letras _l;
+
+        private int RellenoH() { return ConCaja && _l != null ? _l.Px(16) : 0; }
+        private int RellenoV() { return ConCaja && _l != null ? _l.Px(12) : 0; }
 
         public TextoSuelto()
         {
@@ -216,6 +222,12 @@ namespace DDCoop.Lanzador
 
         public Size Medir(int ancho)
         {
+            if (ConCaja)
+            {
+                int rh = RellenoH(), rv = RellenoV();
+                return new Size(ancho, Texto.Alto(Text, Fuente, ancho - 2 * rh, Avance()) + 2 * rv);
+            }
+
             int m = Marca();
             int h = Texto.Alto(Text, Fuente, ancho - m, Avance());
             int w = Math.Min(ancho - m, Texto.Ancho(Text, Fuente));
@@ -235,6 +247,14 @@ namespace DDCoop.Lanzador
             var g = e.Graphics;
             g.Clear(_p == null ? BackColor : _p.Fondo);
             if (_p == null || Fuente == null) return;
+            if (ConCaja)
+            {
+                Dibujo.Caja(g, new Rectangle(0, 0, ClientSize.Width, ClientSize.Height), _l.Px(8), _p.Panel, _p.OroApagado, Math.Max(1f, _l.Zoom));
+                int rh = RellenoH(), rv = RellenoV();
+                Texto.Pintar(g, Text, Fuente, new Rectangle(rh, rv, ClientSize.Width - 2 * rh, ClientSize.Height - 2 * rv), ColorDe == null ? _p.Texto : ColorDe(_p), TextFormatFlags.Left, Avance());
+                return;
+            }
+
             int m = Marca();
             var r = new Rectangle(m, 0, ClientSize.Width - m, ClientSize.Height);
             if (m > 0)
@@ -342,6 +362,16 @@ namespace DDCoop.Lanzador
                 s.Append("Paso ").Append(f.Numero).Append(", ").Append(Llano(f.Estado)).Append(": ").Append(f.Nombre).Append(f.Ultima.Length > 0 ? ". " + f.Ultima : "").Append(" ");
             AccessibleName = s.ToString().Trim();
             AccessibilityNotifyClients(AccessibleEvents.NameChange, -1);
+            // [29-nov-2026] Lo que ensena, ENTERO y como en el registro (WM_GETTEXT): las pruebas lo comparan con las lineas «paso:».
+            var t = new System.Text.StringBuilder();
+            foreach (var f in _filas)
+            {
+                if (t.Length > 0) t.Append("\r\n");
+                t.Append(f.Numero).Append(". ").Append(f.Nombre);
+                if (f.Ultima.Length > 0) t.Append("\r\n").Append(f.Ultima);
+            }
+
+            Text = t.ToString();
             Invalidate();
         }
 
@@ -420,23 +450,28 @@ namespace DDCoop.Lanzador
         private void PintarBarra(Graphics g, Rectangle r)
         {
             float radio = r.Height / 2f;
-            Dibujo.Caja(g, r, radio, _p.Divisor, Color.Empty, 0);
+            // [29-nov-2026] Con Contraste alto la pista y el trozo eran los dos WindowText (una barra llena y quieta, como «terminado»):
+            // ahora la pista es el fondo con borde y el trozo el color de resaltado del sistema (Primario). Sin Contraste alto, igual que
+            // antes: pista Divisor y trozo OroApagado (= Primario en la paleta del lienzo).
+            Color pista = _p.ContrasteAlto ? _p.Panel : _p.Divisor;
+            Color trozoColor = _p.ContrasteAlto ? _p.Primario : _p.OroApagado;
             var antes = g.SmoothingMode;
             g.SmoothingMode = SmoothingMode.AntiAlias;
             using (var camino = Dibujo.Redondeado(r, radio))
             {
+                using (var b = new SolidBrush(pista)) g.FillPath(b, camino);
                 var recorte = g.Clip;
                 g.SetClip(camino, CombineMode.Intersect);
                 if (BarraConRayas)
                 {
-                    using (var b = new HatchBrush(HatchStyle.WideUpwardDiagonal, _p.OroApagado, _p.Divisor)) g.FillRectangle(b, r);
+                    using (var b = new HatchBrush(HatchStyle.WideUpwardDiagonal, trozoColor, pista)) g.FillRectangle(b, r);
                 }
                 else
                 {
                     // Un trozo del 30 % que cruza la pista: «trabajando», sin decir cuanto (no se sabe).
                     float trozo = r.Width * 0.3f;
                     float x = r.X - trozo + (r.Width + trozo) * Fase;
-                    using (var b = new SolidBrush(_p.OroApagado)) g.FillRectangle(b, x, r.Y, trozo, r.Height);
+                    using (var b = new SolidBrush(trozoColor)) g.FillRectangle(b, x, r.Y, trozo, r.Height);
                 }
 
                 g.Clip = recorte;
@@ -444,6 +479,7 @@ namespace DDCoop.Lanzador
             }
 
             g.SmoothingMode = antes;
+            if (_p.ContrasteAlto) Dibujo.Caja(g, r, radio, Color.Empty, _p.Borde, Math.Max(1f, _l.Zoom));
         }
     }
 
@@ -568,8 +604,8 @@ namespace DDCoop.Lanzador
     }
 
     /// <summary>La barra de titulo propia (32 px del lienzo): logo de 16, el nombre de la ventana y la «✕». Arrastrandola se mueve la
-    /// ventana: le dice a Windows que esa zona es la barra de titulo (WM_NCHITTEST), asi que tambien funcionan Aero Snap y el menu de
-    /// la ventana con Alt+Espacio.</summary>
+    /// ventana: le dice a Windows que esa zona es la barra de titulo (WM_NCHITTEST). El menu de la ventana (Alt+Espacio) lo da
+    /// WS_SYSMENU. [29-nov-2026] Aero Snap (arrastrar al borde para acoplarla) NO se ha probado y sin WS_THICKFRAME no es de esperar.</summary>
     internal sealed class BarraDeTitulo : Control, IPieza
     {
         private Paleta _p;
