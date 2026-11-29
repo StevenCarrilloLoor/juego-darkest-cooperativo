@@ -435,6 +435,97 @@ public class MazmorraH4cPruebas
         Assert.Null(MapaDeMazmorra.RoboPorLlegar(ve with { Rastro = Rastro(RoboNadaMasCargar.Take(3)), AlEmpezar = DesdeRooP(), ZonaDeLaCarga = "coPQ" }));
     }
 
+    // ---- [28-nov-2026, verificacion en limpio del robo, ronda 1 (L3)] tres decisiones que ninguna prueba fijaba --------------
+
+    /// <summary>Entrar en un pasillo por uno de sus extremos NO es un robo por llegar: <see cref="MapaDeMazmorra.RoboPorLlegar"/>
+    /// (el plazo largo del paron) solo cuenta si el rastro acaba en una PISADA (`Moved onto areatile`), que es lo que para al grupo
+    /// en un robo. Recien entrado, el rastro acaba en el `move to area` unos 2 s [MEDIDO 28-nov-2026, guion de solo lectura sobre
+    /// los `app*.log` de `herramientas\`: en las 202 entradas por un extremo, lo siguiente del rastro es siempre `Moved onto
+    /// areatile 1`]: aunque la baldosa de entrada tuviera una curiosidad pendiente (de pega: en las de entrada esta la puerta y
+    /// nunca se vio una), ahi no se espera ningun botin. Si el botin llegara, el robo SI se reconoce (<see
+    /// cref="MapaDeMazmorra.CurioRobada"/>: la de la marcha 0). Las dos entradas, COPIADAS del juego de Ana en
+    /// `20261127-183402-media-derivar` (`app-P.log` 990, por rooP, y 4344, por rooQ, que es <c>RoboDeVerdad[0]</c>).</summary>
+    [Fact]
+    public void Entrar_en_un_pasillo_por_un_extremo_no_es_un_robo_por_llegar()
+    {
+        var ninguna = new HashSet<string>();
+        var conCurioALaEntrada = Marcha(Curio, Nada, Nada, Nada, Nada, Nada);
+        foreach (string entrada in new[] { "[2026-11-27 18:38:09] [INFO] [General] move to area 'coPQ', tile 5", RoboDeVerdad[0] })
+        {
+            var ve = new LoQueVeElAndador(Rastro([entrada]), 0, "coPQ", conCurioALaEntrada, conCurioALaEntrada, 102, ninguna);
+            Assert.Null(MapaDeMazmorra.RoboPorLlegar(ve));
+            // (De pega) con una narracion detras: igual.
+            Assert.Null(MapaDeMazmorra.RoboPorLlegar(ve with { Rastro = Rastro([entrada, RoboDeVerdad[4]]) }));
+            // Con el botin ya en el registro, el robo es el de la baldosa de entrada.
+            Assert.Equal(0, MapaDeMazmorra.CurioRobada(ve with { Rastro = Rastro([entrada, RoboDeVerdad[6]]) })?.Marcha);
+        }
+
+        // Para contrastar: pisada la 1, con la curiosidad ahi, si es un robo por llegar.
+        var enLa1 = Marcha(Nada, Curio, Nada, Nada, Nada, Nada);
+        Assert.Equal(1, MapaDeMazmorra.RoboPorLlegar(new LoQueVeElAndador(Rastro(RoboDeVerdad.Take(2)), 0, "coPQ", enLa1, enLa1, 400, ninguna))?.Marcha);
+    }
+
+    /// <summary>Sin la partida de al empezar a andar no hay robo ni robo por llegar, y nada se rompe: si <c>Avanzar</c> no pudo
+    /// leerla (o no tiene ese pasillo) pasa sus baldosas VACIAS y la zona de la carga vacia, y la pisada que reconoce el registro
+    /// (la 4 de <c>RoboDeVerdad</c>) no se busca en una lista sin baldosas. Tampoco se decide con la partida de ahora, aunque en
+    /// ella la curiosidad siga pendiente.</summary>
+    [Fact]
+    public void Sin_la_partida_de_al_empezar_no_hay_robo_ni_robo_por_llegar_y_no_se_rompe()
+    {
+        var ninguna = new HashSet<string>();
+        var ahora = Marcha(Nada, Nada, Nada, Nada, Curio, Nada);
+        var rastro = Rastro(RoboDeVerdad);
+        int primerBotin = rastro.FindIndex(s => s.Tipo == TipoSuceso.Botin);
+        var ve = new LoQueVeElAndador(rastro, primerBotin, "coPQ", [], ahora, 2900, ninguna) { ZonaDeLaCarga = "" };
+
+        Assert.Null(MapaDeMazmorra.CurioRobada(ve));
+        Assert.Null(MapaDeMazmorra.CurioRobada(ve with { PrimeroNuevo = 0 }));
+        Assert.Null(MapaDeMazmorra.RoboPorLlegar(ve with { Rastro = Rastro(RoboDeVerdad.Take(6)) }));    // parado en la 4, sin botin
+        // Para contrastar: con la partida de al empezar, la 4 en los dos casos.
+        Assert.Equal(4, MapaDeMazmorra.CurioRobada(ve with { AlEmpezar = ahora })?.Marcha);
+        Assert.Equal(4, MapaDeMazmorra.RoboPorLlegar(ve with { Rastro = Rastro(RoboDeVerdad.Take(6)), AlEmpezar = ahora })?.Marcha);
+    }
+
+    /// <summary>Lineas COPIADAS del juego de Ana en la ejecucion de <c>RoboDeVerdad</c> (`20261127-183402-media-derivar`,
+    /// `app-P.log` 1108-4314): el grupo entra en rooQ, combate ahi y lo gana (del combate, solo su ultimo bloque de
+    /// `[CB] RERANK-POS`); despues viene <c>RoboDeVerdad</c> (entra en coPQ por rooQ y el robo de la 4). Todas entran en el
+    /// rastro.</summary>
+    private static readonly string[] AntesDelRobo =
+    [
+        "[2026-11-27 18:38:25] [INFO] [General] move to area 'rooQ', tile 0",
+        "[2026-11-27 18:38:26] [INFO] [General] Battle!",
+        "[2026-11-27 18:40:15] [INFO] [General] [CB] RERANK-POS guid=1 (crusader) spacingIndex=0 rank=0x1 pos=1 curX=780.0 -> targetX=780.0 tween=0",
+        "[2026-11-27 18:40:15] [INFO] [General] [CB] RERANK-POS guid=8 (vestal) spacingIndex=1 rank=0x2 pos=2 curX=626.0 -> targetX=626.0 tween=0",
+        "[2026-11-27 18:40:15] [INFO] [General] [CB] RERANK-POS guid=7 (plague_doctor) spacingIndex=2 rank=0x4 pos=3 curX=472.0 -> targetX=472.0 tween=0",
+        "[2026-11-27 18:40:15] [INFO] [General] [CB] RERANK-POS guid=2 (highwayman) spacingIndex=3 rank=0x8 pos=4 curX=318.0 -> targetX=318.0 tween=0",
+        "[2026-11-27 18:40:15] [INFO] [General] Monsters defeated!",
+        "[2026-11-27 18:40:15] [INFO] [General] Battle: state change to bs_none, (from bs_prepare_next_turn). 36504",
+    ];
+
+    /// <summary>Al recortar el rastro se guarda la ULTIMA marca de zona de lo quitado tambien cuando es justo lo ultimo que se quita:
+    /// aqui se recortan los 9 primeros sucesos y el noveno es el `move to area 'coPQ'`. La marca de antes (la entrada en rooQ) diria
+    /// otra zona y el robo de la 4 ya no se reconoceria.</summary>
+    [Fact]
+    public void El_recorte_guarda_la_marca_de_zona_aunque_sea_lo_ultimo_que_se_quita()
+    {
+        Assert.Equal(AntesDelRobo.Length, Rastro(AntesDelRobo).Count);
+        var r = new RastroDeMazmorra(tope: 10, recorte: 9);
+        Anadir(r, AntesDelRobo);                                                    // 8 sucesos
+        Anadir(r, RoboDeVerdad.Take(3));                                            // coPQ (el 9.o) y las pisadas 1 y 2: el 11.o recorta 9
+        Assert.Equal(2, r.Desde(0).Count);                                          // el recorte paso: quedan las dos pisadas
+        Anadir(r, RoboDeVerdad.Skip(3).Take(3));                                    // la 3, una narracion y la 4
+        long marca = r.Marca;
+        Anadir(r, RoboDeVerdad.Skip(6));                                            // los cinco botines del robo (10 en total: sin otro recorte)
+        var (rastro, primero, _) = r.Copia(marca);
+
+        Assert.Equal(TipoSuceso.Zona, rastro[0].Tipo);                              // delante, la marca de zona recortada...
+        Assert.Equal("coPQ", rastro[0]["zona"]);                                    // ...y es la de coPQ, no la de rooQ
+        Assert.Equal(TipoSuceso.Botin, rastro[primero].Tipo);
+        var robada = MapaDeMazmorra.CurioRobada(new LoQueVeElAndador(rastro, primero, "coPQ", Marcha(Nada, Nada, Nada, Nada, Curio, Nada),
+            Marcha(Nada, Nada, Nada, Nada, Curio, Nada), 2900, new HashSet<string>()));
+        Assert.Equal(4, robada?.Marcha);
+    }
+
     [Fact]
     public void La_acampada_tiene_sus_raciones_su_descanso_y_cuatro_heroes_junto_al_fuego()
     {
