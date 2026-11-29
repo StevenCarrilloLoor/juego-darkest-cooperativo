@@ -4,8 +4,8 @@
 enseña en cada estado y por qué, y cómo se comprueba. **Cuándo leerlo:** antes de tocar `src\DDCoop.Lanzador\Ventana.cs`,
 `Controles.cs`, `Lienzo.cs` o `VistaDePasos.cs`, o un texto que el lanzador dice (`Trabajo.cs`).
 **Estado:** VIVO — comprobado el 29-nov-2026 con `probar-lanzador.ps1` y el arnés (abajo), y corregido ese mismo día con lo que
-encontró el revisor en contexto limpio en sus rondas 1, 2 y 3 (secciones «Corrección del 29-nov-2026», «Ronda 3 del 29-nov-2026» y
-«Ronda 4 del 29-nov-2026»).
+encontró el revisor en contexto limpio en sus rondas 1, 2, 3 y 4 (secciones «Corrección del 29-nov-2026», «Ronda 3 del 29-nov-2026»,
+«Ronda 4 del 29-nov-2026» y «Tras la ronda 4»).
 **Fuente de verdad:** el código de `src\DDCoop.Lanzador\` y lo que deja `herramientas\lanzador\Arnes\correr-arnes.ps1`.
 **Sirve para:** cambiar la ventana sin romper el contrato con las pruebas ni inventar datos.
 
@@ -180,12 +180,13 @@ alto, los colores son los del tema de Windows (Window, WindowText, Highlight, Hi
    e2e son los que necesita el arnés** (las sesiones (d2), (f4) y (a2) con sus `# resultado` y, desde la ronda 4, (d3), el segundo
    arranque): con registros de antes de la ronda 3 la sección 8 lo dice y falla; con los de la ronda 3, falla la comprobación que busca (d3).
 4. Capturas de la ventana con esos registros — `powershell -NoProfile -ExecutionPolicy Bypass -File herramientas\lanzador\Arnes\correr-arnes.ps1 -Log herramientas\lanzador\ejecuciones\<sello>\prueba_local_DDCoop_lanzador.log -LogRoto herramientas\lanzador\ejecuciones\<sello>\prueba_local-paquete-roto_DDCoop_lanzador.log -Salida <carpeta> [-Lienzo <carpeta>]`
-   → `RESULTADO: BIEN (614 comprobaciones, 0 fallos)` (128 hasta el 28-nov; 217 tras la corrección; 456 tras la ronda 3); un PNG por estado a
+   → `RESULTADO: BIEN (645 comprobaciones, 0 fallos)` (128 hasta el 28-nov; 217 tras la corrección; 456 tras la ronda 3; 614 tras la
+   ronda 4; +31 de la sección 10 tras ella: la sesión del Fallo y el caso (d)); un PNG por estado a
    96/120/144/192 ppp, con letra grande (zoom 2,25, 3,375 y 4,5), Contraste alto, foco, detalles, sin animaciones, `restaurada-*.png`,
    `aviso-no-cerrar-*.png`, `detalles-y-*.png` y, desde la ronda 3, `restaurar-<caso>-zoom<z>.png` (sección 7),
    `NoLoSe-trabajando|NoLoSe-listo|NoLoSe-comprobar|Comprobar-<ppp>.png` (sección 8) y `detalles-<Estado>-zoom<z>.png` (sección 9);
    desde la ronda 4, `NoLoSe-segundo-trabajando|NoLoSe-segundo-listo-<ppp>.png` y `SinResultado-listo|SinResultado-informe-<ppp>.png`
-   (sección 8) y `volver-de-detalles[-al-terminar]-<Estado>-zoom<z>.png` (sección 10).
+   (sección 8) y `volver-de-detalles[-al-terminar|-bajado-al-terminar]-<Estado>-zoom<z>.png` (sección 10).
    Con `-Lienzo`, además `par-<Estado>-<ppp>.png` (lienzo y ventana juntos). Para correr una sola sección, el `arnes.exe` que deja en
    `Arnes\bin` admite un 5.º argumento: `solo-resultados` (sección 8) o `solo-volver` (sección 10).
 5. Pares con el lienzo — `python -I herramientas\lanzador\Arnes\lienzo_estatico.py <carpeta project del lienzo> <html> "<frase ✗ del instalador>" "<ruta del registro>"`
@@ -198,6 +199,11 @@ alto, los colores son los del tema de Windows (Window, WindowText, Highlight, Hi
 
 ## Medido (28 y 29-nov-2026, en el PC del dueño: escala 150 %, texto 100 %)
 
+- MEDIDO (29-nov-2026, 04:03, tras la ronda 4, con el .exe compilado del código que lleva el arreglo de «Tras la ronda 4»; SHA-256
+  `7565DF8D8F33654A4BFCEE52FC30FE52CA807322F69A6C7D291BA079D742F7E8`): compilación con 0 avisos y 0 errores; lógica 124 / 0 y 16 de
+  16 mutantes de `Logica.cs` muertos; e2e 456 / 0 en `%TEMP%` (ningún proceso vivo, ningún puerto nuevo, F sin vivir, huella real
+  `e3886ab2…0b70` con 51 ficheros antes y después; evidencia en `ejecuciones61129-040340`); arnés con esos registros y el
+  lienzo: 645 / 0; mutantes de la vista 25 de 25 y de la ventana 11 de 11.
 - MEDIDO (29-nov-2026, ronda 4, con el .exe compilado del código de `61d08f0`, que es el de este documento): compilación con 0
   avisos y 0 errores; `probar-lanzador.ps1 -SoloLogica -Mutantes`: lógica 124 / 0 y 16 de 16 mutantes de `Logica.cs` muertos;
   `probar-lanzador.ps1` completo: lógica 124 / 0, e2e 456 / 0, ningún proceso vivo, ningún puerto nuevo, F sin vivir, el juego no se
@@ -284,7 +290,7 @@ sin arreglar y FALLÓ (MEDIDO):
 
 | Defecto (gravedad) | Arreglo | Prueba que lo mata |
 |---|---|---|
-| Cerrar «Ver detalles» con letra enorme dejaba el cuerpo desplazado (leve 1) | `Ventana.CambiarVista` guarda el desplazamiento al abrirlos; `Actualizar` lo devuelve al cerrarlos (enlace, indicación o final) | Arnés, sección 10: OneDrive, FaltaJuego y juego-a-medias a zoom 1, 2,25, 3,375 y 4,5 (antes / abierto / cerrado, titular a la vista; bajado del todo; abiertos mientras trabaja) |
+| Cerrar «Ver detalles» con letra enorme dejaba el cuerpo desplazado (leve 1) | `Ventana.CambiarVista` guarda el desplazamiento al abrirlos; `Actualizar` lo devuelve al cerrarlos con el enlace (si los cierra la indicación o el final, arriba: «Tras la ronda 4») | Arnés, sección 10: OneDrive, FaltaJuego y juego-a-medias a zoom 1, 2,25, 3,375 y 4,5 (antes / abierto / cerrado, titular a la vista; bajado del todo; abiertos mientras trabaja) |
 | El Listo no decía cuál ni por qué (leve 2) | Debajo del resumen, la última línea (del registro) de cada paso que no se pudo comprobar (`VistaDePasos.PorQueDelListo`) | Lógica; `LoQueSeVe.PorQueEsperado`/`ProblemaDelPorQue` en la e2e (ventana leída antes de cerrarse sola) y en el arnés (sección 8, entera y sin «…», 96/144/192 ppp y zoom 4,5); V22, W10 |
 | El segundo arranque daba por comprobado un paquete sin `.sha256` (leve 3) | Constancia en `instalado.txt`; `Trabajo.HuellaDeLoPreparado` en «Ya está preparado» y «uso ese» | Lógica (`HuellaInstalada`, M15, M16); e2e (b) constancia, (c) feliz, (d3), (n2), (d4), (d5), (d6); arnés (el segundo arranque trabajando y en Listo) |
 | El último paso sin resultado tomaba el ✓ del titular, y las comprobaciones lo aceptaban (leve 4, latente) | `VistaDePasos.Filas`: ✓ solo con `comprobado`; `LoQueSeVe` más estricta (abajo) | Lógica; arnés, sección 8 (`SinResultadoDelUltimo`); V23 (lógica) y W11 (arnés) |
@@ -298,6 +304,26 @@ si el registro no tiene los N `comprobado`; `LoQueSeVe.Esperado` (que usa `Resum
 cuenta como «sin poder comprobarlo» (antes daba null y valía cualquier frase). Las frases que ya se exigían tal cual («4 de 5 pasos
 comprobados; 1 sin poder comprobarlo» en `Probador.cs` (d2) y en la sección 8 del arnés) no se han cambiado: por eso la frase del
 resumen sigue igual y lo nuevo va debajo. Lo demás son comprobaciones nuevas.
+
+## Tras la ronda 4 (lo que encontró el revisor en contexto limpio en su ronda 4; 29-nov-2026)
+
+El revisor dio **BIEN** (sin graves ni medios) con cuatro leves; su informe, con lo que midió y lo que no pudo medir, está en el
+scratchpad de la sesión (`verificacion-lanzador-lienzo-ronda5-20261129.md`). Se arregló el único que traía la propia ronda 4; los
+otros tres son decisiones del dueño (abajo, en «Lo que falta»).
+
+- **Regresión del arreglo del leve 1 (MEDIDO):** a zoom 4,5, en la sesión real del Fallo, la persona baja el cuerpo mientras instala,
+  abre «Ver detalles» y llega el fallo. El final los cierra y `Actualizar` devolvía el cuerpo a donde estaba (542 px): el titular «No se
+  ha podido instalar el cooperativo» y su icono, fuera de la vista. Con `d38d8e3` el mismo recorrido acababa en 0. **Arreglo:**
+  `Ventana.Indicar` y `Ventana.Terminar`, cuando son ellos los que cierran los detalles, ponen a 0 el desplazamiento guardado (el
+  titular a la vista); el enlace sigue devolviendo el cuerpo a donde estaba. **Prueba que lo mata:** arnés, sección 10, caso (d) nuevo
+  (`Reproducir(..., bajarAntes: true)`: el cuerpo bajado del todo antes de abrirlos) y la sesión del Fallo añadida a la sección. Con
+  la ventana de `7bef23c` (sin el arreglo): 72 comprobaciones y 1 fallo, `Fallo a zoom 4.5: bajado del todo, «Ver detalles» abierto y
+  llega el final (que los cierra): desplazado 542, titular a la vista=False`. Con el arreglo: 73 / 0 en la sección y 645 / 0 en el
+  arnés entero.
+- Sin tocar, como antes de la ronda 4 (el revisor lo midió también con `d38d8e3`): si la persona bajó el cuerpo y llega el final SIN
+  haber abierto los detalles, el cuerpo se queda donde lo dejó (542 -> 542 a zoom 4,5): se leen «Lo que falla…», la instrucción y
+  los botones, pero el titular queda arriba, fuera de la vista. Subir siempre al terminar sería un cambio de comportamiento que no se
+  ha pedido: queda anotado.
 
 ## Lo que falta o no se comprobó
 
@@ -323,7 +349,9 @@ resumen sigue igual y lo nuevo va debajo. Lo demás son comprobaciones nuevas.
   que usa el Narrador, pero no se escuchó); restaurar con el botón real de la barra de tareas, Win+D o Win+M (medido con SC_MINIMIZE /
   SC_RESTORE fuera de la pantalla, el mismo WM_SIZE). La rama de «Ver detalles» que ocupa todo el alto que se ve ya no es supuesta: la
   midió el revisor de la ronda 3 (OneDrive, FaltaJuego y juego-a-medias a zoom 4,5) y la recorre la sección 10 del arnés.
-- HECHO: la revisión en contexto limpio de la ronda 3 (BIEN, siete leves: sección «Ronda 4»). PENDIENTE: la de la ronda 4.
+- HECHO: la revisión en contexto limpio de la ronda 3 (BIEN, siete leves: sección «Ronda 4») y la de la ronda 4 (BIEN, cuatro leves:
+  sección «Tras la ronda 4»). El arreglo de «Tras la ronda 4» (dos líneas y su prueba) no ha pasado por otra revisión en limpio: lo
+  respaldan la prueba que fallaba antes y la batería entera de arriba.
 - PENDIENTE (decisión del dueño, ronda 4): pasar los iconos nuevos y el Listo por `/design` (leve 5 del revisor; la herramienta lo
   rechaza para el modelo y lo lleva el orquestador). El plazo de 1,5 s con el que el Listo se cierra solo es decisión del dueño: no se
   ha tocado (con un paso sin comprobar, la persona tiene 1,5 s para leer la línea de debajo del resumen; queda en «Ver detalles» si
