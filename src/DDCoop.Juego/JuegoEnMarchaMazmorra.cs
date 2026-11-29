@@ -993,8 +993,16 @@ public sealed partial class JuegoEnMarcha
                 }
 
                 long m0 = marca;
+                // [28-nov-2026, A-2 de la revision en limpio] Parado nada mas pisar la baldosa de una curiosidad pendiente al empezar,
+                // aun sin botin: es el robo de un cleptomano, que para al grupo ahi; su botin llega 3-6 s despues de la pisada [MEDIDO]
+                // y la espera de siempre (6 s desde ~1 s despues de pisar) dejaba de 0 a 2 s de margen: sin el botin, el andador seguia
+                // hasta pararse ante la curiosidad ya robada (y si un juego lo veia a tiempo y el otro no, desincronizacion). Se espera
+                // al botin hasta 15 s, sin cortar por una narracion. Lo decide el registro con la partida de al empezar.
+                bool robo = MapaDeMazmorra.RoboPorLlegar(LoQueVe(mapa, zona, RastroDesde(marcaRobo))) is not null;
                 var visto = Hasta(() => Ops.Ventana() != VentanaDeMazmorra.Ninguna || LeerCombate().EnCombate
-                    || Desde(m0).Any(e => e.Tipo is TipoSuceso.Botin or TipoSuceso.Narracion or TipoSuceso.Zona) ? "si" : null, 6000);
+                    || Desde(m0).Any(e => e.Tipo is TipoSuceso.Botin or TipoSuceso.Zona || !robo && e.Tipo == TipoSuceso.Narracion) ? "si" : null,
+                    robo ? 15000 : 6000);
+                if (robo) relato.Add($"parado al pisar una curiosidad pendiente en x={xa:0}: se espera el botin del robo ({(visto is null ? "no llego en 15 s" : "llego")})");
                 if (Desde(m0).Any(e => e.Tipo == TipoSuceso.Narracion && e["tipo"] == "trap"))
                 {
                     int tp = MapaDeMazmorra.BaldosaDeLaTrampa(casillas, Ops.XDelGrupo() ?? 0);

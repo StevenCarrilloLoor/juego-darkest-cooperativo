@@ -351,6 +351,19 @@ public sealed class MapaDeMazmorra
         return null;
     }
 
+    /// <summary>[28-nov-2026, A-2 de la revision en limpio] La curiosidad cuyo ROBO se esta esperando: el rastro acaba (saltando
+    /// narraciones) en la pisada de su baldosa, estaba pendiente al empezar a andar y no se ha pasado, y aun no hay botin. El robo
+    /// PARA al grupo al pisar esa baldosa y su botin llega 3-6 s despues [MEDIDO, segundos enteros del registro: 58 robos en coPQ
+    /// marcha 4 y 10 en la marcha 1 nada mas cargar]; el andador parado ahi lo espera en vez de darlo a los 6 s por «parado sin
+    /// motivo» y seguir hasta pararse ante una curiosidad ya robada. Sale solo del registro y de la partida de al empezar.</summary>
+    public static BaldosaEnMarcha? RoboPorLlegar(LoQueVeElAndador v)
+    {
+        int ultimo = v.Rastro.Count - 1;
+        while (ultimo >= 0 && v.Rastro[ultimo].Tipo == TipoSuceso.Narracion) ultimo--;
+        if (ultimo < 0 || v.Rastro[ultimo].Tipo != TipoSuceso.Baldosa) return null;
+        return PendienteAlEmpezar(v, BaldosaPisadaAntes(v.Rastro, ultimo + 1, v.Pasillo, v.AlEmpezar.Count, v.ZonaDeLaCarga));
+    }
+
     private static BaldosaEnMarcha? PendienteAlEmpezar(LoQueVeElAndador v, int marcha)
     {
         if (marcha < 0 || marcha >= v.AlEmpezar.Count) return null;

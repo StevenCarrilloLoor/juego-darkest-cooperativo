@@ -409,6 +409,32 @@ public class MazmorraH4cPruebas
         Assert.All(rastro2.Take(primero2), s => Assert.NotEqual(TipoSuceso.Botin, s.Tipo));
     }
 
+    // ---- [28-nov-2026, A-2 de la revision en limpio] el robo cuyo botin aun no ha llegado ------------------------------------
+
+    /// <summary>El robo PARA al grupo al pisar la baldosa de la curiosidad y su botin llega 3-6 s despues [MEDIDO: 58 robos en coPQ
+    /// marcha 4 y 10 en la marcha 1 tras cargar; segundos enteros del registro]. Mientras tanto el rastro termina en esa pisada: con
+    /// eso (el registro y la partida de al empezar, iguales en los dos juegos) el andador sabe que espera un botin y no lo da por
+    /// «parado sin motivo» a los 6 s.</summary>
+    [Fact]
+    public void Parado_al_pisar_una_curiosidad_pendiente_se_espera_su_robo_hasta_que_llega_el_botin()
+    {
+        var ninguna = new HashSet<string>();
+        var alEmpezar = Marcha(Nada, Nada, Nada, Nada, Curio, Nada);
+        var pisada = Rastro(RoboDeVerdad.Take(6));                                  // ... Moved onto areatile 4, aun sin botin
+        var ve = new LoQueVeElAndador(pisada, pisada.Count, "coPQ", alEmpezar, alEmpezar, 2540, ninguna) { ZonaDeLaCarga = "rooQ" };
+        Assert.Equal(4, MapaDeMazmorra.RoboPorLlegar(ve)?.Marcha);
+        Assert.Null(MapaDeMazmorra.RoboPorLlegar(ve with { Rastro = Rastro(RoboDeVerdad) }));                    // el botin ya llego
+        Assert.Null(MapaDeMazmorra.RoboPorLlegar(ve with { Rastro = Rastro(RoboDeVerdad.Take(5)) }));            // pisada la 3: sin curiosidad
+        Assert.Null(MapaDeMazmorra.RoboPorLlegar(ve with { Pasadas = new HashSet<string> { "coPQ:4" } }));       // ya pasada
+        Assert.Null(MapaDeMazmorra.RoboPorLlegar(ve with { AlEmpezar = Marcha(Nada, Nada, Nada, Nada, Usada, Nada) }));   // ya usada
+        Assert.Null(MapaDeMazmorra.RoboPorLlegar(ve with { Pasillo = "coKP" }));
+        // Una narracion tras la pisada no cambia nada; nada mas cargar, la zona es la de la carga.
+        Assert.Equal(4, MapaDeMazmorra.RoboPorLlegar(ve with { Rastro = Rastro([.. RoboDeVerdad.Take(6), RoboDeVerdad[4]]) })?.Marcha);
+        var trasCargar = Rastro(RoboNadaMasCargar.Take(4));
+        Assert.Equal(1, MapaDeMazmorra.RoboPorLlegar(ve with { Rastro = trasCargar, AlEmpezar = DesdeRooP(), ZonaDeLaCarga = "coPQ" })?.Marcha);
+        Assert.Null(MapaDeMazmorra.RoboPorLlegar(ve with { Rastro = Rastro(RoboNadaMasCargar.Take(3)), AlEmpezar = DesdeRooP(), ZonaDeLaCarga = "coPQ" }));
+    }
+
     [Fact]
     public void La_acampada_tiene_sus_raciones_su_descanso_y_cuatro_heroes_junto_al_fuego()
     {
