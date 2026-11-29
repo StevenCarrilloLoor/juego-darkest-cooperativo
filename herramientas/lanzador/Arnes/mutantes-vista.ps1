@@ -37,7 +37,9 @@ $lista = @(
     @{ N = 'V21 el resultado del ultimo paso no manda'; A = 'if (resultados.TryGetValue(filas[k].Numero, out r)) filas[k].Estado = EstadoDe(r);'; B = 'if (k < filas.Count - 1 && resultados.TryGetValue(filas[k].Numero, out r)) filas[k].Estado = EstadoDe(r);' },
     # [29-nov-2026, ronda 4] Lo que encontro el revisor en su ronda 3.
     @{ N = 'V22 el Listo no dice cual no se pudo comprobar (leve 2)'; A = 'if (NoSeSabe(filas[k].Estado) && filas[k].Ultima.Length > 0) r.Add(filas[k].Ultima);'; B = 'if (false) r.Add(filas[k].Ultima);' },
-    @{ N = 'V23 el ultimo paso sin resultado toma el check del titular (leve 4)'; A = 'if (f.Estado == EstadoDelPaso.Hecho && !(resultados.TryGetValue(f.Numero, out dicho) && dicho == ResultadoDelPaso.Comprobado)) f.Estado = EstadoDelPaso.SinConfirmar;'; B = 'if (false) f.Estado = EstadoDelPaso.SinConfirmar;' }
+    @{ N = 'V23 el ultimo paso sin resultado toma el check del titular (leve 4)'; A = 'if (f.Estado == EstadoDelPaso.Hecho && !(resultados.TryGetValue(f.Numero, out dicho) && dicho == ResultadoDelPaso.Comprobado)) f.Estado = EstadoDelPaso.SinConfirmar;'; B = 'if (false) f.Estado = EstadoDelPaso.SinConfirmar;' },
+    @{ N = 'V24 al crecer no mira el borde de abajo (leve 7)'; A = 'else if (arriba + altoNuevo > area.Bottom) arriba = area.Bottom - altoNuevo;'; B = 'else if (false) arriba = area.Bottom - altoNuevo;' },
+    @{ N = 'V25 mas alta que el area: el pie fuera (leve 7)'; A = 'if (altoNuevo > area.Height) arriba = area.Bottom - altoNuevo;'; B = 'if (false) arriba = area.Bottom - altoNuevo;' }
 )
 $muertos = 0
 $k = 0

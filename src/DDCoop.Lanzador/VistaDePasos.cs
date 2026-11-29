@@ -17,6 +17,7 @@
 // Este fichero lo compila tambien el probador (herramientas\lanzador\Probador, PruebasDeLaVentana.cs).
 using System;
 using System.Collections.Generic;
+using System.Drawing;
 using System.Text.RegularExpressions;
 
 namespace DDCoop.Lanzador
@@ -336,6 +337,25 @@ namespace DDCoop.Lanzador
             }
 
             return r;
+        }
+    }
+
+    /// <summary>[29-nov-2026, ronda 4] Donde queda la ventana cuando cambia de alto (crece porque no cabe lo que dice, o encoge al terminar).
+    /// Logica pura (la prueba el probador sin ensenar ninguna ventana); la usa Ventana.MaquetarUnaVez. Con --fuera-de-pantalla la ventana
+    /// no la llama: se queda en -32000.</summary>
+    internal static class Colocacion
+    {
+        /// <summary>La ventana <paramref name="ventana"/> con el alto <paramref name="altoNuevo"/>: crece (o encoge) por igual arriba y
+        /// abajo, sin moverse de lado ni cambiar de ancho, y se queda ENTERA dentro del area de trabajo <paramref name="area"/> (la de su
+        /// pantalla, sin la barra de tareas): ni el pie con los botones por debajo (leve 7 de la ronda 3 del revisor: arrastrada hacia
+        /// abajo, crecer la sacaba) ni la barra de titulo por arriba. Si no cabe entera, el pie a la vista (acaba en el borde de abajo).</summary>
+        public static Rectangle AlCambiarDeAlto(Rectangle ventana, int altoNuevo, Rectangle area)
+        {
+            int arriba = ventana.Top - (altoNuevo - ventana.Height) / 2;
+            if (altoNuevo > area.Height) arriba = area.Bottom - altoNuevo;       // no cabe entera: el pie a la vista
+            else if (arriba + altoNuevo > area.Bottom) arriba = area.Bottom - altoNuevo;   // el pie, dentro
+            else if (arriba < area.Top) arriba = area.Top;                       // la barra de titulo, dentro
+            return new Rectangle(ventana.Left, arriba, ventana.Width, altoNuevo);
         }
     }
 }

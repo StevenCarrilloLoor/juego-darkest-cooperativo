@@ -125,7 +125,56 @@ namespace DDCoop.Lanzador.Probador
             i.Comprobar(VistaDePasos.Papeles(Aspecto.Informe, 3).All(x => x == PapelDelParrafo.Cuerpo) && VistaDePasos.Papeles(Aspecto.Trabajando, 2).All(x => x == PapelDelParrafo.Cuerpo) &&
                         VistaDePasos.Papeles(Aspecto.Listo, 0).Count == 0, "Informe, Trabajando y Listo: todo cuerpo; sin parrafos, nada");
             Resultados(i);
+            Colocaciones(i);
             return i.Fallos;
+        }
+
+        /// <summary>[29-nov-2026, ronda 4] Leve 7 de la ronda 3 del revisor: al crecer, la ventana subia la mitad de lo que crecia sin mirar
+        /// el borde de abajo; arrastrada hacia abajo, el pie (los botones) quedaba bajo el area de trabajo. Colocacion.AlCambiarDeAlto
+        /// (rectangulos de pantalla; el area de trabajo es la de Windows, sin la barra de tareas).</summary>
+        private static void Colocaciones(Informe i)
+        {
+            var a = new System.Drawing.Rectangle(0, 0, 1920, 1040);          // 1920 x 1080 con la barra de tareas abajo
+            var b = new System.Drawing.Rectangle(-1920, -200, 1920, 1080);   // otro monitor a la izquierda y mas arriba: coordenadas negativas
+            Func<int, int, int, int, System.Drawing.Rectangle> r = delegate(int x, int y, int w, int h) { return new System.Drawing.Rectangle(x, y, w, h); };
+            Func<System.Drawing.Rectangle, string> t = delegate(System.Drawing.Rectangle q) { return "{" + q.X + "," + q.Y + " " + q.Width + "x" + q.Height + " hasta " + q.Bottom + "}"; };
+            var centrada = Colocacion.AlCambiarDeAlto(r(640, 290, 640, 460), 560, a);
+            i.Comprobar(centrada == r(640, 240, 640, 560), "centrada, crece 100: sube 50 y baja 50: " + t(centrada));
+            var abajo = Colocacion.AlCambiarDeAlto(r(100, 700, 640, 300), 500, a);
+            i.Comprobar(abajo == r(100, 540, 640, 500), "arrastrada abajo (hasta 1000 de 1040), crece 200: el pie dentro del area (hasta 1040): " + t(abajo));
+            var arriba = Colocacion.AlCambiarDeAlto(r(100, 10, 640, 460), 660, a);
+            i.Comprobar(arriba == r(100, 0, 640, 660), "arriba del todo, crece 200: no se sale por arriba: " + t(arriba));
+            var alta = Colocacion.AlCambiarDeAlto(r(0, 100, 640, 460), 1200, a);
+            i.Comprobar(alta == r(0, -160, 640, 1200), "mas alta que el area (1200 de 1040): el pie a la vista (acaba en 1040): " + t(alta));
+            var otroAbajo = Colocacion.AlCambiarDeAlto(r(-1500, 600, 640, 260), 460, b);
+            var otroArriba = Colocacion.AlCambiarDeAlto(r(-1500, -190, 640, 300), 500, b);
+            i.Comprobar(otroAbajo == r(-1500, 420, 640, 460) && otroArriba == r(-1500, -200, 640, 500),
+                "en otro monitor con el area desplazada (de -200 a 880) y coordenadas negativas: " + t(otroAbajo) + " y " + t(otroArriba));
+            var encoge = Colocacion.AlCambiarDeAlto(r(100, 540, 640, 500), 400, a);
+            var encogeFuera = Colocacion.AlCambiarDeAlto(r(100, 800, 640, 500), 400, a);
+            i.Comprobar(encoge == r(100, 590, 640, 400) && encogeFuera == r(100, 640, 640, 400),
+                "al encoger, por igual arriba y abajo; si estaba medio fuera por abajo, entra: " + t(encoge) + " y " + t(encogeFuera));
+
+            // Propiedades, con una rejilla fija de casos (sin azar): no se mueve de lado ni cambia de ancho; si cabe, entera dentro del area;
+            // si no cabe, el pie en el borde de abajo; y si centrada ya cabia, no se mueve de mas.
+            int casos = 0;
+            string malo = null;
+            foreach (var area in new[] { a, b })
+                for (int y = -400; y <= 1400 && malo == null; y += 97)
+                    foreach (int h in new[] { 200, 460, 700, 1000 })
+                        foreach (int nuevo in new[] { 150, 460, 900, 1040, 1080, 1300 })
+                        {
+                            var antes = r(area.Left + 50, y, 640, h);
+                            var d = Colocacion.AlCambiarDeAlto(antes, nuevo, area);
+                            int centradaY = y - (nuevo - h) / 2;
+                            bool bien = d.Left == antes.Left && d.Width == antes.Width && d.Height == nuevo &&
+                                        (nuevo <= area.Height ? d.Top >= area.Top && d.Bottom <= area.Bottom : d.Bottom == area.Bottom) &&
+                                        (centradaY < area.Top || centradaY + nuevo > area.Bottom || d.Top == centradaY);
+                            casos++;
+                            if (!bien && malo == null) malo = t(antes) + " -> " + nuevo + " en " + t(area) + " = " + t(d);
+                        }
+
+            i.Comprobar(malo == null && casos > 400, "propiedades de la colocacion en " + casos + " casos (dos areas, la ventana dentro, medio fuera o fuera; crecer y encoger)" + (malo == null ? "" : ": " + malo));
         }
 
         private static Dictionary<int, ResultadoDelPaso> Dichos(params object[] pares)

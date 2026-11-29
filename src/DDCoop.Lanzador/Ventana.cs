@@ -716,7 +716,9 @@ namespace DDCoop.Lanzador
                 if (H < tope)
                 {
                     int nuevo = Math.Min(tope, H + (necesita - altoCuerpo));
-                    if (!_op.FueraDePantalla && Visible) Top = Math.Max(AreaDeTrabajo().Top, Top - (nuevo - H) / 2);
+                    // [29-nov-2026, ronda 4] Entera dentro del area de trabajo de su pantalla (Colocacion; leve 7 de la ronda 3 del revisor).
+                    // Con --fuera-de-pantalla no se mueve: se queda en -32000 (las pruebas no ensenan nada en el escritorio).
+                    if (!_op.FueraDePantalla && Visible) Top = Colocacion.AlCambiarDeAlto(Bounds, Height + (nuevo - H), AreaDeTrabajo()).Top;
                     _maquetando = false;
                     ClientSize = new Size(W, nuevo);   // vuelve a maquetar desde OnResize
                     return;
@@ -736,7 +738,7 @@ namespace DDCoop.Lanzador
                     int nuevo = Math.Max(_altoBase, H - (altoCuerpo - necesita));
                     if (nuevo < H)
                     {
-                        if (!_op.FueraDePantalla && Visible) Top += (H - nuevo) / 2;
+                        if (!_op.FueraDePantalla && Visible) Top = Colocacion.AlCambiarDeAlto(Bounds, Height - (H - nuevo), AreaDeTrabajo()).Top;   // [ronda 4]
                         _maquetando = false;
                         ClientSize = new Size(W, nuevo);   // vuelve a maquetar desde OnResize
                         return;
