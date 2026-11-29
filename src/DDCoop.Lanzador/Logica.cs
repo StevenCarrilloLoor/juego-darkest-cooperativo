@@ -338,6 +338,31 @@ namespace DDCoop.Lanzador
             return m.Success ? m.Groups[1].Value.ToUpperInvariant() : null;
         }
 
+        /// <summary>[29-nov-2026, ronda 4] Lo que dice un «instalado.txt» (lo escribe Trabajo.Instalar) de la huella del paquete instalado:
+        /// la de su linea «sha256=» (o null) y si al instalarlo se comprobo con su «.sha256» (la linea «huella de referencia=» con ESA misma
+        /// huella). «huella de referencia=no había», una instalacion de una entrega anterior (sin esa linea) o una linea cortada a medias
+        /// (un corte al escribir) no cuentan como comprobada.</summary>
+        public static string HuellaInstalada(string marca, out bool comprobadaAlInstalar)
+        {
+            comprobadaAlInstalar = false;
+            if (marca == null) return null;
+            string instalada = null, referencia = null;
+            foreach (var l in marca.Replace("\r\n", "\n").Split('\n'))
+            {
+                if (l.StartsWith("sha256=", StringComparison.Ordinal)) instalada = HuellaEntera(l.Substring(7));
+                else if (l.StartsWith("huella de referencia=", StringComparison.Ordinal)) referencia = HuellaEntera(l.Substring(21));
+            }
+
+            comprobadaAlInstalar = instalada != null && referencia == instalada;
+            return instalada;
+        }
+
+        private static string HuellaEntera(string s)
+        {
+            s = s.Trim();
+            return Regex.IsMatch(s, "^[0-9A-Fa-f]{64}$") ? s.ToUpperInvariant() : null;
+        }
+
         /// <summary>Lo que falla segun una linea del instalador con la aspa: su PRIMERA frase (hasta el primer punto seguido de espacio
         /// que no este entre comillas angulares), sin la aspa. El resto de la linea son arreglos para quien usa Instalar.bat a mano; con
         /// el lanzador lo que hay que hacer es mandarle el registro a Steven, y la linea entera sigue en la lista de pasos y en el registro.</summary>

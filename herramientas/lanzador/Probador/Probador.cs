@@ -189,6 +189,7 @@ namespace DDCoop.Lanzador.Probador
             CasoD0();
             CasoD();
             CasoD2();
+            CasoD3();   // [29-nov-2026, ronda 4] los arranques siguientes no olvidan lo que no se pudo comprobar
 
             var accesosDespues = accesos.Select(a => EstadoDeFichero(a)).ToList();
             _i.Comprobar(accesosAntes.SequenceEqual(accesosDespues), "(fin) ningun acceso «Cooperativo Darkest Dungeon» nuevo ni cambiado en el escritorio del dueno ni en el publico (" +
@@ -584,6 +585,9 @@ namespace DDCoop.Lanzador.Probador
             string marca = LeerTodo(Path.Combine(final, "instalado.txt"));
             _i.Comprobar(marca.Contains("sha256=" + _huella) && marca.Contains("raiz=" + _raizF) && marca.Contains("usuario=" + _usuarioF) && marca.Contains("app=" + appEsperada),
                 "(b) en disco: «instalado.txt» con la huella, la raiz F, el perfil F y la App");
+            // [29-nov-2026, ronda 4] Leve 3 de la ronda 3 del revisor: la instalacion deja constancia de que comprobo la huella con su .sha256.
+            _i.Comprobar(marca.Replace("\r\n", "\n").Split('\n').Contains("huella de referencia=" + _huella),
+                "(b) en disco: «instalado.txt» deja constancia de que la huella se comprobo con su .sha256 («huella de referencia=" + Logica.HuellaCorta(_huella) + "»)");
             string json = LeerTodo(Path.Combine(paquete, "app", "datos", "app.json"));
             _i.Comprobar(json.Contains("\"Juego\": \"Real\"") && json.Contains(Json(_raizF)) && json.Contains(Json(_usuarioF)),
                 "(b) en disco: el app.json que dejo el instalador (juego real, raiz F, perfil F)");
@@ -608,6 +612,9 @@ namespace DDCoop.Lanzador.Probador
                 "(c) ni copia, ni descomprime, ni ejecuta el instalador");
             var despues = Instantanea(_local, true);
             _i.Comprobar(Iguales(antes, despues), "(c) en disco nada cambiado ni nuevo en la carpeta de trabajo (" + antes.Count + " ficheros; sin contar su registro ni los datos de la App)");
+            // [29-nov-2026, ronda 4] El caso feliz sigue con ✓ en el segundo arranque: la instalacion de (b) comprobo la huella.
+            ComprobarResultados("(c)", r, "1=comprobado, 2=comprobado, 3=comprobado, 4=comprobado, 5=comprobado");
+            _i.Comprobar(LoQueSeVe.ResumenEsperado(r, PasosDelTrabajo) == "Los " + PasosDelTrabajo + " pasos están bien", "(c) el segundo arranque del caso feliz: el Listo puede decir «Los " + PasosDelTrabajo + " pasos están bien»");
             return r;
         }
 
@@ -791,6 +798,90 @@ namespace DDCoop.Lanzador.Probador
             var porQue = LoQueSeVe.PorQueEsperado(r);
             _i.Comprobar(porQue.Count == 1 && porQue[0] == ultima4, "(d2) el Listo tiene que ensenar ademas, entera, la linea de lo que no se pudo comprobar: «" + string.Join(" | ", porQue.ToArray()) + "»");
             CerrarLaApp("(d2)", r, appEsperada);
+        }
+
+        /// <summary>(d3) [29-nov-2026, ronda 4] Leve 3 de la ronda 3 del revisor: lo que «no se sabe» no se recordaba entre arranques. El
+        /// SEGUNDO arranque con el paquete de (d2) (sin su .sha256) decia «Ya está preparado…» con el paso 4 «comprobado» y el Listo «Los 5
+        /// pasos están bien» de un paquete que nunca se comprobo. Ahora: (d3) otra vez sin el .sha256: «no-se-sabe» y la misma linea;
+        /// (n2) sin ningun zip junto al lanzador (usa lo preparado, el de (d2)): igual; (d4) con su .sha256 puesto despues: se compara
+        /// ahora con lo instalado y es «comprobado»; (d5) una instalacion de una entrega anterior (su «instalado.txt» sin la constancia)
+        /// con el .sha256: «comprobado»; (d6) y sin el: «no-se-sabe». En ninguno se copia, descomprime ni instala, ni cambia el disco.</summary>
+        private void CasoD3()
+        {
+            _i.Decir("");
+            string claveDelZip = Logica.ClaveDeFecha(_zipNombre);
+            if (claveDelZip.Length < 8)
+            {
+                _i.Mal("(d3) no se puede probar: el paquete no lleva fecha en el nombre («" + _zipNombre + "»)");
+                return;
+            }
+
+            string zip = Logica.PrefijoDelPaquete + DateTime.ParseExact(claveDelZip.Substring(0, 8), "yyyyMMdd", CultureInfo.InvariantCulture).AddDays(2).ToString("yyyyMMdd", CultureInfo.InvariantCulture) + ".zip";   // el de (d2)
+            string final = Path.Combine(_local, Logica.CarpetaDelPaquete(zip));
+            string marca = Path.Combine(final, "instalado.txt");
+            string appEsperada = Path.Combine(final, Logica.CarpetaDelPaquete(_zipNombre), "app", "DDCoop.App.exe");
+            string sha = Path.Combine(_publica, zip + ".sha256");
+            string sinSha = "Lo que no he podido comprobar: que el paquete sea el que preparó Steven (junto a él no estaba su «" + zip + ".sha256»).";
+            _i.Decir("(d3) el SEGUNDO arranque con el paquete de (d2) (" + zip + "), aun sin su .sha256: el paso 4 sigue «sin poder comprobarlo»");
+            if (!_i.Comprobar(File.Exists(marca) && !File.Exists(sha), "(d3) el paquete de (d2) esta preparado («instalado.txt») y sigue sin su .sha256 junto al lanzador")) return;
+            _i.Comprobar(LeerTodo(marca).Replace("\r\n", "\n").Split('\n').Contains("huella de referencia=no había"),
+                "(d3) la instalacion de (d2) dejo constancia en «instalado.txt» de que no pudo comprobar la huella («huella de referencia=no había»)");
+            SegundoArranque("(d3)", _exe, zip, "no-se-sabe", sinSha, appEsperada);
+
+            _i.Decir("");
+            _i.Decir("(n2) sin ningun zip junto al lanzador: usa lo preparado (el de (d2), nunca comprobado): el paso 4, «sin poder comprobarlo»");
+            string publica = Path.Combine(_salida, "publica-sin-zip-2");
+            Directory.CreateDirectory(publica);
+            string exe2 = Path.Combine(publica, NombreDelExe);
+            File.Copy(_exe, exe2);
+            SegundoArranque("(n2)", exe2, zip, "no-se-sabe", "Lo que no he podido comprobar: que el paquete sea el que preparó Steven (ni él ni su «" + zip + ".sha256» están junto al lanzador).", appEsperada);
+
+            _i.Decir("");
+            _i.Decir("(d4) con su .sha256 puesto DESPUES junto al lanzador: se compara ahora con lo que se instalo y el paso 4 queda comprobado");
+            File.WriteAllText(sha, _huella + "  " + zip + "\r\n", new UTF8Encoding(false));
+            SegundoArranque("(d4)", _exe, zip, "comprobado", null, appEsperada);
+
+            _i.Decir("");
+            _i.Decir("(d5) una instalacion de una entrega anterior (su «instalado.txt» sin la constancia de la huella), con el .sha256: comprobado");
+            var lineas = LeerTodo(marca).Replace("\r\n", "\n").Split('\n').Where(l => !l.StartsWith("huella de referencia=", StringComparison.Ordinal)).ToArray();
+            File.WriteAllText(marca, string.Join("\r\n", lineas), new UTF8Encoding(false));
+            _i.Comprobar(!LeerTodo(marca).Contains("huella de referencia="), "(d5) «instalado.txt» como lo dejaba la entrega anterior (sin «huella de referencia=»)");
+            SegundoArranque("(d5)", _exe, zip, "comprobado", null, appEsperada);
+
+            _i.Decir("");
+            _i.Decir("(d6) esa instalacion de antes y SIN el .sha256 (apartado, no borrado): «sin poder comprobarlo»");
+            File.Move(sha, sha + ".apartado");
+            SegundoArranque("(d6)", _exe, zip, "no-se-sabe", sinSha, appEsperada);
+        }
+
+        /// <summary>[29-nov-2026, ronda 4] Un arranque con el paquete <paramref name="zip"/> ya preparado: va directo a la App (sin copiar,
+        /// descomprimir ni instalar, sin cambiar el disco), el trabajo dice del paso 4 <paramref name="paso4"/> y, si no se pudo comprobar,
+        /// su ultima linea es <paramref name="linea"/> (la que el Listo ensena debajo del resumen); el Listo no dice «Los 5 pasos están
+        /// bien» salvo con los cinco comprobados.</summary>
+        private void SegundoArranque(string et, string exe, string zip, string paso4, string linea, string appEsperada)
+        {
+            var antes = Instantanea(_local, true);
+            var r = CorrerQueSeCierra(et, exe, _local, TimeSpan.FromMinutes(2), "--fuera-de-pantalla", "--carpeta", _local, "--destino-raiz", _raizF, "--destino-usuario", _usuarioF);
+            if (r == null) return;
+            string directo = Primero(r, "paso:    Ya está preparado en este usuario (");
+            if (directo.Length == 0) directo = Primero(r, "paso:    No encuentro el paquete junto al lanzador, pero en este usuario ya hay uno preparado");
+            _i.Comprobar(directo.Contains("«" + zip + "»") || directo.Contains("«" + Logica.CarpetaDelPaquete(zip) + "»"), et + " va directo a lo preparado: «" + directo.Replace("paso:", "").Trim() + "»");
+            _i.Comprobar(!r.Any(l => l.StartsWith("paso:    Copiando", StringComparison.Ordinal) || l.StartsWith("paso:    Descomprimiendo", StringComparison.Ordinal) ||
+                                     l.StartsWith("# instalador", StringComparison.Ordinal) || l.StartsWith("paso:    Instalando", StringComparison.Ordinal)),
+                et + " ni copia, ni descomprime, ni ejecuta el instalador");
+            ComprobarResultados(et, r, "1=comprobado, 2=comprobado, 3=comprobado, 4=" + paso4 + ", 5=comprobado");
+            var pasos = LoQueSeVe.Pasos(r.Where(l => l.StartsWith("paso: ", StringComparison.Ordinal)).Select(l => l.Substring(6)));
+            string ultima4 = pasos.Count >= 4 ? pasos[3][1] : "";
+            if (linea != null) _i.Comprobar(ultima4 == linea, et + " la ultima linea del paso 4 dice lo que no se pudo comprobar: «" + ultima4 + "»");
+            else _i.Comprobar(r.Any(l => l == "paso:    Huella del paquete comprobada: es la misma que la de su «.sha256» (" + Logica.HuellaCorta(_huella) + ").") && !r.Any(l => l.Contains("Lo que no he podido comprobar")),
+                et + " lo comprueba ahora: «Huella del paquete comprobada: es la misma que la de su «.sha256» (" + Logica.HuellaCorta(_huella) + ").»");
+            string resumen = LoQueSeVe.ResumenEsperado(r, PasosDelTrabajo);
+            string esperado = paso4 == "comprobado" ? "Los " + PasosDelTrabajo + " pasos están bien" : "4 de " + PasosDelTrabajo + " pasos comprobados; 1 sin poder comprobarlo";
+            _i.Comprobar(resumen == esperado, et + " el Listo tiene que decir «" + esperado + "» (segun su registro: «" + resumen + "»)");
+            var porQue = LoQueSeVe.PorQueEsperado(r);
+            _i.Comprobar(linea == null ? porQue.Count == 0 : porQue.Count == 1 && porQue[0] == linea, et + " y debajo del resumen: «" + string.Join(" | ", porQue.ToArray()) + "»");
+            _i.Comprobar(Iguales(antes, Instantanea(_local, true)), et + " en disco nada cambiado ni nuevo en la carpeta de trabajo (" + antes.Count + " ficheros; sin contar su registro ni los datos de la App)");
+            CerrarLaApp(et, r, appEsperada);
         }
 
         /// <summary>[29-nov-2026] Lo que dijo el trabajo de cada paso en su registro («# resultado paso=N <clave>»), en orden: «1=…, 2=…».</summary>

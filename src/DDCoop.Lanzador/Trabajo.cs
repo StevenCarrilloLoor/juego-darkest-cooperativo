@@ -33,6 +33,7 @@ namespace DDCoop.Lanzador
         private int _paso;                                     // el paso empezado (si salta una excepcion en medio, ese ha fallado)
         private readonly HashSet<int> _dichos = new HashSet<int>();
         private bool _sinHuellaDeReferencia;                    // el paquete no traia su «.sha256»: no se pudo comprobar que es el de Steven
+        private string _huellaComprobada;                       // [ronda 4] la de su «.sha256», si cuadro con el paquete (va a «instalado.txt»)
 
         public Trabajo(Opciones op, IPantalla pantalla, string junto, string carpeta)
         {
@@ -377,7 +378,8 @@ namespace DDCoop.Lanzador
                 {
                     string carpetaVieja = preparados[0];
                     _p.Decir("   No encuentro el paquete junto al lanzador, pero en este usuario ya hay uno preparado («" + Path.GetFileName(carpetaVieja) + "»): uso ese.");
-                    Acabar(4, ResultadoDelPaso.Comprobado);   // con su marca, su instalador y su App (PaquetesPreparados)
+                    // [ronda 4] Su marca, su instalador y su App estan (PaquetesPreparados); que sea el de Steven, segun lo que conste.
+                    Acabar(4, HuellaDeLoPreparado(Path.Combine(carpetaVieja, NombreDeLaMarca), Path.GetFileName(carpetaVieja) + ".zip", false));
                     app = AppDe(BuscarPaquete(carpetaVieja));
                     return true;
                 }
@@ -406,7 +408,8 @@ namespace DDCoop.Lanzador
             if (yaInstalado != null && File.Exists(AppDe(yaInstalado)))
             {
                 _p.Decir("   Ya está preparado en este usuario (" + deQue + "): voy directo a la App.");
-                Acabar(4, ResultadoDelPaso.Comprobado);   // su marca y su App estan
+                // [ronda 4] Su marca y su App estan; que sea el de Steven, segun lo que conste (leve 3 de la ronda 3 del revisor).
+                Acabar(4, HuellaDeLoPreparado(marca, zip.Nombre, true));
                 app = AppDe(yaInstalado);
                 return true;
             }
@@ -549,6 +552,7 @@ namespace DDCoop.Lanzador
             if (referencia != null && string.Equals(referencia, huella, StringComparison.Ordinal))
             {
                 _p.Decir("   Huella del paquete comprobada: es la misma que la de su «.sha256» (" + Logica.HuellaCorta(huella) + ").");
+                _huellaComprobada = referencia;
                 return true;
             }
 
@@ -563,6 +567,42 @@ namespace DDCoop.Lanzador
             _p.Boton("Abrir la carpeta del registro", _carpeta);
             _p.Terminar(1, referencia == null ? "huella-ilegible" : "huella-distinta", false);
             return false;
+        }
+
+        /// <summary>[29-nov-2026, ronda 4] Leve 3 de la ronda 3 del revisor: lo que «no se sabe» no se recordaba entre arranques. Con un
+        /// paquete ya preparado («Ya está preparado…» o, sin el zip junto al lanzador, «uso ese»), el paso 4 es «comprobado» solo si consta
+        /// que su huella se comprobo: o lo dejo escrito la instalacion en su marca (Logica.HuellaInstalada), o se comprueba AHORA, si junto
+        /// al lanzador esta su «.sha256», contra la huella de lo que se instalo (lo dice con la misma linea que al instalar). Si no, «no se
+        /// sabe» y lo dice con la misma linea que la primera vez. Una instalacion de una entrega anterior (sin esa constancia) va igual:
+        /// comprobada si su «.sha256» cuadra ahora; si no, «no se sabe». Solo lee: no escribe nada.</summary>
+        private ResultadoDelPaso HuellaDeLoPreparado(string marca, string nombreZip, bool zipJunto)
+        {
+            bool alInstalar;
+            string instalada = Logica.HuellaInstalada(LeerTexto(marca), out alInstalar);
+            if (alInstalar) return ResultadoDelPaso.Comprobado;
+            string fichero = Path.Combine(_junto, nombreZip + ".sha256");
+            string porQue;
+            if (!File.Exists(fichero))
+            {
+                porQue = zipJunto ? "junto a él no estaba su «" + nombreZip + ".sha256»" : "ni él ni su «" + nombreZip + ".sha256» están junto al lanzador";
+            }
+            else
+            {
+                string referencia = Logica.HuellaDeReferencia(LeerTexto(fichero));
+                _p.Anotar("# huella de referencia=" + (referencia ?? "(ilegible)") + " instalado=" + (instalada ?? "(no consta)"));
+                if (referencia != null && string.Equals(referencia, instalada, StringComparison.Ordinal))
+                {
+                    _p.Decir("   Huella del paquete comprobada: es la misma que la de su «.sha256» (" + Logica.HuellaCorta(referencia) + ").");
+                    return ResultadoDelPaso.Comprobado;
+                }
+
+                porQue = referencia == null ? "su «" + nombreZip + ".sha256» no se puede leer"
+                    : instalada == null ? "no consta la huella de lo que se instaló"
+                    : "su «" + nombreZip + ".sha256» no es la huella de lo que se instaló";
+            }
+
+            _p.Decir("   Lo que no he podido comprobar: que el paquete sea el que preparó Steven (" + porQue + ").");
+            return ResultadoDelPaso.NoSeSabe;
         }
 
         /// <summary>[20-oct-2026] Una version nueva hereda «app\datos» de la ultima instalada (su app.json con el nombre y el ultimo
@@ -858,10 +898,16 @@ namespace DDCoop.Lanzador
             _p.Anotar("# instalador codigo=" + codigo);
             if (codigo == 0)
             {
-                File.WriteAllText(marca,
+                // [29-nov-2026, ronda 4] Leve 3 de la ronda 3 del revisor: la marca deja constancia de si la huella se comprobo con su
+                // «.sha256» («huella de referencia=<huella>» o «=no había»), para que los arranques siguientes («Ya está preparado…») no den
+                // por comprobado un paquete que nunca se comprobo (Logica.HuellaInstalada). Se escribe aparte y se renombra: un corte a
+                // medias no deja una marca a medias.
+                string aMedias = marca + ".a-medias";
+                File.WriteAllText(aMedias,
                     "Instalado por el lanzador del cooperativo el " + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture) + "\r\n" +
                     "paquete=" + nombreZip + "\r\n" +
                     "sha256=" + huella + "\r\n" +
+                    "huella de referencia=" + (_huellaComprobada != null && string.Equals(_huellaComprobada, huella, StringComparison.Ordinal) ? _huellaComprobada : "no había") + "\r\n" +
                     "carpeta=" + paquete + "\r\n" +
                     "app=" + AppDe(paquete) + "\r\n" +
                     "juego=" + juego + "\r\n" +
@@ -869,6 +915,8 @@ namespace DDCoop.Lanzador
                     "usuario=" + (_op.DestinoUsuario ?? "(el del instalador)") + "\r\n" +
                     "usuario de Windows=" + Environment.UserName + "\r\n",
                     new UTF8Encoding(false));
+                if (File.Exists(marca)) File.Replace(aMedias, marca, null);   // la de un intento anterior al que le faltaba la App
+                else File.Move(aMedias, marca);
                 _p.Decir("   Instalado. La próxima vez, " + Acceso + " del escritorio va directo a la App.");
                 return true;
             }

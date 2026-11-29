@@ -143,7 +143,10 @@ if ($Mutantes) {
         @{ N = 'M11 Diagnostico: corta tambien dentro de las comillas angulares'; R = @(, @('else if (c == ''.'' && dentro == 0 &&', 'else if (c == ''.'' &&')) },
         @{ N = 'M12 Contrato con la App: sin mayusculas'; R = @(, @('return c.ToUpperInvariant();', 'return c;')) },
         @{ N = 'M13 Herencia: sigue los enlaces'; R = @(, @('if (esEnlace) return true;', '')) },
-        @{ N = 'M14 Instalador: sin --desde-el-lanzador'; R = @(, @('s.Append(" --desde-el-lanzador");', '')) }
+        @{ N = 'M14 Instalador: sin --desde-el-lanzador'; R = @(, @('s.Append(" --desde-el-lanzador");', '')) },
+        # [29-nov-2026, ronda 4] lo que consta en instalado.txt de la huella (leve 3 de la ronda 3 del revisor)
+        @{ N = 'M15 instalado.txt: comprobada sin mirar la huella de referencia'; R = @(, @('comprobadaAlInstalar = instalada != null && referencia == instalada;', 'comprobadaAlInstalar = instalada != null;')) },
+        @{ N = 'M16 instalado.txt: una huella cortada a medias vale'; R = @(, @('"^[0-9A-Fa-f]{64}$"', '"^[0-9A-Fa-f]+$"')) }
     )
     $original = [IO.File]::ReadAllText($logica, [Text.Encoding]::UTF8)
     $dirMut = Join-Path $Carpeta 'mutantes'

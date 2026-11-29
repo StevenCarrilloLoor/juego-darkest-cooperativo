@@ -751,7 +751,7 @@ namespace DDCoop.Lanzador.Arnes
             if (!Comprobar(d2 != null && f4 != null && a2 != null,
                     "el registro trae las sesiones (d2) (paquete sin .sha256), (f4) (Steam que no dice si esta entero) y (a2) (--comprobar) con sus «# resultado» (d2=" + (d2 != null) + ", f4=" + (f4 != null) + ", a2=" + (a2 != null) + ")")) return;
             int abriendo = d2.FindIndex(l => l.StartsWith("titular: Abriendo", StringComparison.Ordinal));
-            var estados = new[]
+            var estados = new List<Estado>
             {
                 new Estado("NoLoSe-trabajando", d2, abriendo + 1),
                 new Estado("NoLoSe-listo", d2, -1),
@@ -765,6 +765,16 @@ namespace DDCoop.Lanzador.Arnes
                 { "NoLoSe-comprobar", "Hecho,Hecho,NoSeSabe,Simulado,Simulado" },
                 { "Comprobar", "Hecho,Hecho,Hecho,Simulado,Simulado" },
             };
+            // [29-nov-2026, ronda 4] Leve 3 de la ronda 3 del revisor: el SEGUNDO arranque con el paquete sin su .sha256 ((d3) de la e2e,
+            // «Ya está preparado…») tampoco pinta ✓ en el paso 4 ni dice en Listo «Los 5 pasos están bien».
+            var d3 = sesiones.FirstOrDefault(s => Motivo(s) == "app-abierta" && s.Contains("# resultado paso=4 no-se-sabe") && s.Any(l => l.StartsWith("paso:    Ya está preparado", StringComparison.Ordinal)));
+            if (Comprobar(d3 != null, "el registro trae el segundo arranque (d3) con el paquete sin .sha256 y su paso 4 «no-se-sabe» (e2e de la ronda 4)"))
+            {
+                estados.Add(new Estado("NoLoSe-segundo-trabajando", d3, d3.FindIndex(l => l.StartsWith("titular: Abriendo", StringComparison.Ordinal)) + 1));
+                estados.Add(new Estado("NoLoSe-segundo-listo", d3, -1));
+                esperados["NoLoSe-segundo-trabajando"] = "Hecho,Hecho,Hecho,NoSeSabe,EnCurso";
+                esperados["NoLoSe-segundo-listo"] = "";
+            }
 
             foreach (var z in new[] { 1f, 1.5f, 2f, 4.5f })
             {
@@ -803,6 +813,12 @@ namespace DDCoop.Lanzador.Arnes
                             Comprobar(resumen != null && resumen.Visible && resumen.Text == "4 de 5 pasos comprobados; 1 sin poder comprobarlo" && resumen.EstadoDeLaMarca == EstadoDelPaso.NoSeSabe,
                                 et + ": el Listo NO dice «Los 5 pasos están bien»: «" + (resumen == null ? "" : resumen.Text) + "», con la marca de «no se sabe» (" + (resumen == null ? "" : resumen.EstadoDeLaMarca.ToString()) + ")");
                         if (e.Nombre == "NoLoSe-listo") PorQueEntero(v, e, et);
+                        if (e.Nombre == "NoLoSe-segundo-listo")
+                        {
+                            Comprobar(resumen != null && resumen.Visible && resumen.Text == "4 de 5 pasos comprobados; 1 sin poder comprobarlo" && resumen.EstadoDeLaMarca == EstadoDelPaso.NoSeSabe,
+                                et + ": el segundo arranque NO dice «Los 5 pasos están bien»: «" + (resumen == null ? "" : resumen.Text) + "», con la marca de «no se sabe»");
+                            PorQueEntero(v, e, et);
+                        }
                     }
                 }
             }
