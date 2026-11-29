@@ -20,6 +20,10 @@ namespace DDCoop.Lanzador
         private const string Acceso = "«Cooperativo Darkest Dungeon»";
         private const string NombreDeLaMarca = "instalado.txt";
 
+        /// <summary>[28-nov-2026] Cuantos pasos numerados dice <see cref="Todo"/> («1. …» a «5. …»): la ventana ensena «Paso N de 5».
+        /// Si se anade o quita un paso, se cambia aqui tambien.</summary>
+        internal const int Pasos = 5;
+
         private readonly Opciones _op;
         private readonly IPantalla _p;
         private readonly string _junto;     // la carpeta del lanzador, donde estan los .zip
@@ -81,14 +85,14 @@ namespace DDCoop.Lanzador
             if (valor == null)
             {
                 _p.Decir("   No lo sé: Windows no dice dónde guarda tu carpeta Documentos" + nota + ".");
-                _p.Titular("No sé dónde guarda Windows tu carpeta Documentos", Tono.Mal);
+                _p.Titular("No sé dónde guarda Windows tu carpeta Documentos", Tono.Aviso);
                 porQue = "Windows no dice dónde guarda tu carpeta Documentos, que es donde Darkest Dungeon guarda tus partidas de siempre. " +
                          "Para no arriesgarlas, el cooperativo se juega desde otro usuario de Windows, el que creaste para el cooperativo: ";
             }
             else
             {
                 _p.Decir("   Está en «" + valor + "» (OneDrive u otra carpeta fija)" + nota + ".");
-                _p.Titular("Entra con tu otro usuario de Windows para jugar", Tono.Mal);
+                _p.Titular("Entra con tu otro usuario de Windows para jugar", Tono.Aviso);
                 porQue = "Tu carpeta Documentos está en «" + valor + "». Darkest Dungeon guarda ahí tus partidas de siempre y, en este usuario " +
                          "de Windows, el cooperativo no puede separar las suyas. Por eso se juega desde otro usuario de Windows, el que creaste para el cooperativo: ";
             }
@@ -136,7 +140,7 @@ namespace DDCoop.Lanzador
             }
 
             _p.Decir("   No está instalado" + nota + ".");
-            _p.Titular("Falta un programa gratuito de Microsoft", Tono.Mal);
+            _p.Titular("Falta un programa gratuito de Microsoft", Tono.Aviso);
             _p.Indicar("El cooperativo necesita el «.NET Desktop Runtime 9» de Microsoft (es gratuito; los .NET 6, 8 o 10 no sirven para esto). " +
                        "Pulsa «Abrir la página de Microsoft» y, en la columna «.NET Desktop Runtime», elige Windows «x64» (el instalador). " +
                        "Ábrelo y sigue sus pasos. Después vuelve a hacer doble clic en " + Acceso + ".");
@@ -248,7 +252,7 @@ namespace DDCoop.Lanzador
             if (string.IsNullOrEmpty(steam) || !Directory.Exists(steam))
             {
                 _p.Decir("   No encuentro Steam" + (string.IsNullOrEmpty(steam) ? "" : " en «" + steam + "»") + nota + ".");
-                _p.Titular("No encuentro Steam en este PC", Tono.Mal);
+                _p.Titular("No encuentro Steam en este PC", Tono.Aviso);
                 _p.Indicar("Para jugar hace falta Steam con Darkest Dungeon instalado. Instala Steam, entra con tu cuenta e instala Darkest Dungeon " +
                            "(y sus DLC si los tienes). Después vuelve a hacer doble clic en " + Acceso + ".");
                 _p.Terminar(1, "steam", false);
@@ -280,7 +284,7 @@ namespace DDCoop.Lanzador
             if (aMedias != null)
             {
                 _p.Decir("   Steam lo tiene a medias en «" + aMedias + "» (se está descargando o no terminó)" + nota + ".");
-                _p.Titular("Steam aún no ha terminado de instalar Darkest Dungeon", Tono.Mal);
+                _p.Titular("Steam aún no ha terminado de instalar Darkest Dungeon", Tono.Aviso);
                 _p.Indicar("Espera a que Steam termine de descargarlo y vuelve a hacer doble clic en " + Acceso + ". " +
                            "Si la descarga está parada, pulsa «Instalar Darkest Dungeon en Steam».");
                 _p.Boton("Instalar Darkest Dungeon en Steam", Logica.InstalarEnSteam);
@@ -289,7 +293,7 @@ namespace DDCoop.Lanzador
             }
 
             _p.Decir("   No está en ninguna biblioteca de Steam (miré en «" + string.Join("», «", bibliotecas) + "»)" + nota + ".");
-            _p.Titular("Falta Darkest Dungeon", Tono.Mal);
+            _p.Titular("Falta Darkest Dungeon", Tono.Aviso);
             _p.Indicar("No encuentro Darkest Dungeon en tus bibliotecas de Steam. Si Steam lo está descargando, espera a que termine. Si no, pulsa " +
                        "«Instalar Darkest Dungeon en Steam»: Steam te pregunta antes de instalar y te dice cuánto ocupa (si no lo tienes, te abre su " +
                        "tienda: comprarlo es decisión tuya). Instala también sus DLC si los tienes. Después vuelve a hacer doble clic en " + Acceso + ".");
@@ -395,7 +399,7 @@ namespace DDCoop.Lanzador
                 _p.Decir("   La App del cooperativo de antes («" + Path.GetFileName(c) + "») está abierta: así no puedo preparar la nueva.");
                 if (!_op.Comprobar && !_op.FueraDePantalla) AppAbierta.PonerDelante(abierta);
                 if (!_op.Comprobar) AppAbierta.PedirQueSeVea(datosViejos);
-                _p.Titular("Cierra la App del cooperativo para poner la versión nueva", Tono.Mal);
+                _p.Titular("Cierra la App del cooperativo para poner la versión nueva", Tono.Aviso);
                 _p.Indicar("La App del cooperativo está abierta" + (_op.Comprobar || _op.FueraDePantalla ? "" : " (te la he puesto delante)") + ". Ciérrala (si estás en una " +
                            "partida, sal de ella antes) y vuelve a hacer doble clic en " + Acceso + ": prepararé la versión nueva con tu nombre y tus datos. " +
                            "No se ha copiado ni cambiado nada.");

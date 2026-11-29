@@ -4,7 +4,8 @@ con el csc.exe que trae Windows (.NET Framework 4.8; sin descargas ni NuGet) y d
   - "Cooperativo Darkest Dungeon.exe"   el lanzador (winexe, AnyCPU: en Windows de 64 bits corre en 64 bits)
   - LEEME-despliegue.txt               como desplegarlo (para el orquestador), con la huella SHA-256 del .exe al final
   - compilacion.txt                    la orden y lo que dijo el compilador
-Logo: si existe recursos\logo.ico va dentro del .exe (/win32icon); si no, compila SIN logo y lo dice en grande.
+Logo: si existe recursos\logo.ico va dentro del .exe (/win32icon) y, el mismo fichero, como recurso DDCoop.Lanzador.logo.ico
+(/resource; 28-nov-2026: la ventana lo dibuja a 16, 48 y 96 px); si no, compila SIN logo y lo dice en grande.
 Uso:  powershell -NoProfile -ExecutionPolicy Bypass -File herramientas\lanzador\compilar-lanzador.ps1 [-Destino <carpeta>]
 Sale con 0 si compila con 0 avisos y 0 errores. Sin -Destino: entregas\lanzador-<fecha> o, si ya existe, la primera libre de
 lanzador-<fecha>b, c... (20-oct-2026: antes apartaba la existente renombrandola). Un -Destino que ya existe = MAL: nunca pisa,
@@ -47,6 +48,7 @@ $argumentos = @('/nologo', '/target:winexe', '/platform:anycpu', '/optimize+', '
 $conLogo = Test-Path -LiteralPath $logo
 if ($conLogo) {
     $argumentos += ('/win32icon:' + $logo)
+    $argumentos += ('/resource:' + $logo + ',DDCoop.Lanzador.logo.ico')   # el logo que dibuja la ventana (Lienzo.cs, Marca)
     Decir "  logo: $logo (va dentro del .exe)"
 } else {
     Decir ''
